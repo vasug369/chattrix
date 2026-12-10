@@ -181,7 +181,17 @@ export default function Dashboard() {
           {user && !user.isAccountVerified && (
             <Banner tone="info">
               Your email isn&apos;t verified yet.{' '}
-              <Link to="/verify-email" className="underline">Verify now</Link>
+              {/* Hand over the address and ask the page to send a code on
+                  arrival. The user is signed in, so making them retype their
+                  own email and press "Resend" before anything was ever sent is
+                  two pointless steps. */}
+              <Link
+                to="/verify-email"
+                state={{ email: user.email, autoSend: true }}
+                className="underline"
+              >
+                Verify now
+              </Link>
             </Banner>
           )}
 
