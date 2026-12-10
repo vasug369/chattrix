@@ -154,8 +154,8 @@ testable with Supertest.
 **Several API processes act as one Socket.io server when `REDIS_URL` is set.**
 The Redis adapter publishes every room emit, so a message sent through one
 process reaches a socket held by another. Without `REDIS_URL` socket state
-stays in memory, which is correct only for a single process. Presence and
-device sign-out still use per-process maps; see Operational Notes.
+stays in memory, which is correct only for a single process. Presence still
+uses a per-process map; see Operational Notes.
 
 **Sessions are revocable at two granularities.** A `tokenVersion` on the user
 kills every session at once — the right hammer for a password reset. Each login
@@ -447,10 +447,11 @@ Both `prefers-reduced-motion` (stops the drift) and a
   Socket.io's long-polling fallback sends several HTTP requests per session,
   and all of them must reach the same process. Use `ip_hash` (or a cookie) in
   the nginx upstream, or restrict the client to `transports: ['websocket']`.
-- **Presence and device sign-out are still per process.** With several
-  processes, the online list shows only users on the same process, a user can
-  be reported offline while still connected elsewhere, and signing a device out
-  does not close its socket on another process.
+- **Presence is still per process.** With several processes, the online list
+  shows only users on the same process, and a user can be reported offline
+  while still connected elsewhere. Signing a device out works across processes:
+  each socket joins a `session:<jti>` room, and the revoke is a room operation
+  the adapter forwards.
 
 ---
 
