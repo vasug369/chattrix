@@ -9,7 +9,7 @@ A social platform combining microblogging with real-time messaging, built with R
 | Layer       | Technology |
 |------------|------------|
 | Frontend   | React 19, Vite 6, Tailwind CSS v4, React Router v7, Axios, Socket.io-client |
-| Backend    | Node.js, Express 5, Mongoose 8, JWT, Socket.io, Cloudinary, Nodemailer |
+| Backend    | Node.js, Express 5, Mongoose 8, JWT, Socket.io (+ Redis adapter), Cloudinary, Nodemailer |
 | Validation | Zod (every endpoint) |
 | Testing    | Vitest + Supertest + mongodb-memory-server |
 | Database   | MongoDB Atlas |
@@ -123,6 +123,13 @@ Tests run against a real MongoDB started in-process by `mongodb-memory-server`.
 If the machine already has a `mongod`, it is reused (see `tests/globalSetup.js`)
 rather than downloading one; override with `MONGOMS_SYSTEM_BINARY`.
 
+The cross-server Socket.io tests need Redis and are skipped without it:
+
+```bash
+docker compose up -d redis
+TEST_REDIS_URL=redis://127.0.0.1:6379 npm test
+```
+
 ---
 
 ## Architecture Notes
@@ -143,6 +150,12 @@ outright rather than silently reaching a Mongoose update.
 `realtime/socket.js`, never `server.js`. Importing a route therefore does not
 start a listener or open a database connection, which is what makes the app
 testable with Supertest.
+
+**Several API processes act as one Socket.io server when `REDIS_URL` is set.**
+The Redis adapter publishes every room emit, so a message sent through one
+process reaches a socket held by another. Without `REDIS_URL` socket state
+stays in memory, which is correct only for a single process. Presence and
+device sign-out still use per-process maps; see Operational Notes.
 
 **Sessions are revocable at two granularities.** A `tokenVersion` on the user
 kills every session at once — the right hammer for a password reset. Each login
@@ -373,6 +386,7 @@ Both `prefers-reduced-motion` (stops the drift) and a
 | `npm test` | Run the test suite |
 | `npm run test:watch` | Watch mode |
 | `npm run test:coverage` | Coverage report |
+| `node scripts/two-instance-check.js` | Live check of two local API processes sharing Redis (see the file header) |
 
 ### Frontend
 | Command | Description |
@@ -422,6 +436,21 @@ Both `prefers-reduced-motion` (stops the drift) and a
   Production must list the frontend's exact origin
   (`https://www.chattrix.online`, plus `https://chattrix.online` if it serves
   the app), or posting, liking and messaging stop working.
+- **Run more than one API process only with `REDIS_URL` set on all of them.**
+  The boot log prints `Realtime: Redis adapter` or `Realtime: single instance`
+  for each process. Mixed modes lose live messages between users on different
+  processes, with no error anywhere.
+- **Redis down does not take the API down.** HTTP keeps working and messages
+  are still saved. Live events reach only sockets on the same process until
+  Redis returns; the clients reconnect and re-subscribe on their own.
+- **More than one process needs sticky sessions or WebSocket-only clients.**
+  Socket.io's long-polling fallback sends several HTTP requests per session,
+  and all of them must reach the same process. Use `ip_hash` (or a cookie) in
+  the nginx upstream, or restrict the client to `transports: ['websocket']`.
+- **Presence and device sign-out are still per process.** With several
+  processes, the online list shows only users on the same process, a user can
+  be reported offline while still connected elsewhere, and signing a device out
+  does not close its socket on another process.
 
 ---
 

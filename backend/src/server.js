@@ -3,7 +3,8 @@ import http from 'http';
 import env from './config/env.js';
 import connectDB from './config/dbConfig.js';
 import app from './app.js';
-import { initSocket } from './realtime/socket.js';
+import { closeSocketRedis, initSocket } from './realtime/socket.js';
+import { describeRedisSetup } from './realtime/redisAdapter.js';
 import { describeMailSetup } from './config/mailer.js';
 
 /**
@@ -38,6 +39,10 @@ const start = async () => {
         // inbox. A sandbox host silently captures mail rather than delivering
         // it, which looks identical to "mail is broken" from the outside.
         console.log(describeMailSetup());
+
+        // Two processes where one says "single instance" means live messages
+        // between their users are silently lost. This line makes it visible.
+        console.info(describeRedisSetup(env.redisEnabled ? env.REDIS_URL : undefined));
     });
 };
 
@@ -48,7 +53,7 @@ start().catch((err) => {
 
 const shutdown = (signal) => () => {
     console.log(`\n${signal} received, shutting down`);
-    server.close(() => process.exit(0));
+    server.close(() => closeSocketRedis().finally(() => process.exit(0)));
     // Don't let a hung connection block the exit forever.
     setTimeout(() => process.exit(1), 10_000).unref();
 };
