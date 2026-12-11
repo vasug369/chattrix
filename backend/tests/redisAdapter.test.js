@@ -91,6 +91,25 @@ describe('Redis unavailable', () => {
     await new Promise((r) => setTimeout(r, 300));
     expect(rejections).toEqual([]);
   });
+
+  it('shuts down without an unhandled rejection while still connecting', async () => {
+    const rejections = [];
+    const onRejection = (reason) => rejections.push(reason);
+    process.on('unhandledRejection', onRejection);
+
+    // SUBSCRIBE waits in the offline queue because Redis never answers.
+    // Closing then fails it with "Connection is closed"; the adapter does not
+    // handle that promise, so it must not escape to Node.
+    const io = new Server();
+    const redis = attachRedisAdapter(io, 'redis://127.0.0.1:1');
+    // What io.close() does to the adapter: UNSUBSCRIBE, also left unhandled.
+    await io.of('/').adapter.close();
+    await redis.close();
+
+    await new Promise((r) => setTimeout(r, 300));
+    process.off('unhandledRejection', onRejection);
+    expect(rejections.map((e) => e.message)).toEqual([]);
+  });
 });
 
 describe.skipIf(!REDIS_URL)('across two servers sharing one Redis', () => {

@@ -55,6 +55,31 @@ const swallowPublishErrors = (client) => {
 };
 
 /**
+ * Same problem on the subscriber: the adapter calls (p)subscribe in its
+ * constructor and (p)unsubscribe on close, and handles neither promise. Those
+ * commands wait in the offline queue while Redis is unreachable, and
+ * disconnect() fails every one of them with "Connection is closed", which used
+ * to surface as unhandled rejections on shutdown.
+ *
+ * A failure after close() is expected and ignored. Any other failure (for
+ * example a Redis ACL refusing SUBSCRIBE) means cross-process delivery is
+ * broken, so it is logged. ioredis re-subscribes by itself after a reconnect.
+ */
+const SUBSCRIBER_COMMANDS = ['subscribe', 'psubscribe', 'unsubscribe', 'punsubscribe'];
+
+const guardSubscriberCommands = (client) => {
+  for (const name of SUBSCRIBER_COMMANDS) {
+    const command = client[name].bind(client);
+    client[name] = (...args) =>
+      command(...args).catch((err) => {
+        if (client.status === 'end') return;
+        console.error(`Redis subscriber: ${name.toUpperCase()} failed (${err.message}).`);
+      });
+  }
+  return client;
+};
+
+/**
  * Create the two Redis connections and attach the adapter to `io`.
  *
  * @param {import('socket.io').Server} io
@@ -73,7 +98,9 @@ export const attachRedisAdapter = (io, url) => {
 
   // The subscriber keeps the offline queue: the adapter issues SUBSCRIBE in
   // its constructor, which may run before the first connection is up.
-  const subClient = new Redis(url, { retryStrategy, maxRetriesPerRequest: null });
+  const subClient = guardSubscriberCommands(
+    new Redis(url, { retryStrategy, maxRetriesPerRequest: null })
+  );
 
   watch(pubClient, 'publisher');
   watch(subClient, 'subscriber');
