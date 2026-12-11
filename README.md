@@ -13,7 +13,7 @@ A social platform combining microblogging with real-time messaging, built with R
 | Validation | Zod (every endpoint) |
 | Testing    | Vitest + Supertest + mongodb-memory-server |
 | Database   | MongoDB Atlas |
-| Deployment | Frontend: Vercel (`www.chattrix.online`) · Backend: AWS EC2 + pm2 (`api.chattrix.online`) |
+| Deployment | Frontend: Vercel (`www.chattrix.online`) · Backend: Docker image on Docker Hub, run with Docker Compose (API + Redis) on AWS EC2 behind nginx (`api.chattrix.online`). See [deploy/README.md](./deploy/README.md) |
 
 ---
 
@@ -35,8 +35,10 @@ chattrix/
 │   │   ├── routes/           # Route definitions
 │   │   └── utils/            # AppError, asyncHandler, otp, sanitize
 │   ├── tests/                # Integration suites
+│   ├── Dockerfile            # Production image
 │   ├── .env.example
 │   └── package.json
+├── deploy/                   # Production compose file + deploy runbook
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx           # Router + providers
@@ -464,3 +466,4 @@ Both `prefers-reduced-motion` (stops the drift) and a
 | [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) | Community standards |
 | [CLAUDE.md](./CLAUDE.md) | Rules for AI-assisted work in this repo |
 | [frontend/README.md](./frontend/README.md) | Frontend layout and environment |
+| [deploy/README.md](./deploy/README.md) | How the API is built, shipped and run in production |
