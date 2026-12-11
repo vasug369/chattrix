@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import env from '../config/env.js';
 import { isBlockedBetween } from '../services/blockService.js';
 import { socketAuthMiddleware } from './socketAuth.js';
+import { attachRedisAdapter } from './redisAdapter.js';
 
 /**
  * Socket.io lives here rather than in server.js so that importing the Express
@@ -41,7 +42,18 @@ export const PRESENCE_SYNC = 'presence:sync';
 export const PRESENCE_ONLINE = 'presence:online';
 export const PRESENCE_OFFLINE = 'presence:offline';
 
-export const initSocket = (httpServer) => {
+/** Redis connections when the adapter is on; null in single-instance mode. */
+let redis = null;
+
+/**
+ * @param {import('http').Server} httpServer
+ * @param {{ redisUrl?: string }} [options] Redis to use for the adapter.
+ *   Defaults to REDIS_URL. Without one, socket state stays in this process.
+ */
+export const initSocket = (
+    httpServer,
+    { redisUrl = env.redisEnabled ? env.REDIS_URL : undefined } = {}
+) => {
     io = new Server(httpServer, {
         cors: {
             origin: env.corsOrigins,
@@ -49,6 +61,10 @@ export const initSocket = (httpServer) => {
             credentials: true,
         },
     });
+
+    // Room emits (messages, notifications, typing, presence broadcasts) then
+    // reach sockets held by every API process, not only this one.
+    if (redisUrl) redis = attachRedisAdapter(io, redisUrl);
 
     // Rejects the connection before `connection` ever fires if the handshake
     // cookie is missing, invalid, or names a revoked session.
@@ -185,6 +201,14 @@ export const disconnectSession = (jti) => {
 
     sessionSockets.delete(jti);
     return ids.length;
+};
+
+/** Close the Redis connections, if any. Called on shutdown. */
+export const closeSocketRedis = async () => {
+    if (!redis) return;
+    const { close } = redis;
+    redis = null;
+    await close();
 };
 
 /** Test helper — drops state between suites. */

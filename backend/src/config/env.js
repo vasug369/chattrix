@@ -23,6 +23,17 @@ const envSchema = z.object({
   DB_Pass: z.string().optional(),
   DB_Name: z.string().optional(),
 
+  // Redis for the Socket.io adapter. Optional: unset means one instance with
+  // in-memory socket state. Set it whenever more than one API process runs.
+  // `REDIS_URL=` copied empty from .env.example means "not set".
+  REDIS_URL: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z
+      .string()
+      .regex(/^rediss?:\/\//, 'REDIS_URL must start with redis:// or rediss://')
+      .optional()
+  ),
+
   JWT_SECRET: isTest
     ? z.string().default('test-access-secret-not-used-in-production')
     : z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
@@ -162,6 +173,11 @@ export const env = {
   // even under NODE_ENV=test, so without this guard every registration in the
   // suite opened a live SMTP connection (~7s per call) and spammed the inbox.
   mailEnabled: Boolean(raw.SMTP_USER && raw.SMTP_PASS) && !isTest,
+
+  // Same guard: a REDIS_URL in the developer's .env must not make the test
+  // suite share state through a live Redis. Tests that need Redis connect to
+  // it explicitly.
+  redisEnabled: Boolean(raw.REDIS_URL) && !isTest,
 
   // Same guard for the HTTP provider, and for the same reason: adding
   // RESEND_API_KEY to a local .env would otherwise make the test suite send

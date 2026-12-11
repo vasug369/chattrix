@@ -1,0 +1,27 @@
+# Local development services. Not used in production.
+#
+#   docker compose up -d redis     # start
+#   docker compose exec redis redis-cli ping   # -> PONG
+#   docker compose down            # stop
+#
+# MongoDB is not here: local development uses the MongoDB already installed on
+# the machine (chattrix_local), and tests use mongodb-memory-server.
+
+services:
+  redis:
+    image: redis:8-alpine
+    container_name: chattrix-redis
+    # Bound to 127.0.0.1 so only this machine can reach it. Redis has no
+    # password here, so it must never listen on the LAN.
+    ports:
+      - "127.0.0.1:6379:6379"
+    # Redis only carries Socket.io pub/sub traffic and live presence, both of
+    # which are rebuilt from open connections. Nothing needs to survive a
+    # restart, so persistence is off.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
