@@ -1,0 +1,12 @@
+# Keep the build context small and keep secrets out of the image.
+node_modules
+.env
+.env.*
+!.env.example
+tests
+coverage
+vitest.config.js
+*.log
+*.code-workspace
+Dockerfile
+.dockerignore
