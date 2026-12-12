@@ -21,15 +21,19 @@ let io = null;
 const userSockets = new Map();
 
 /**
- * jti -> Set of socket ids.
+ * Every socket joins a room named after its session (jti).
  *
  * The handshake is authenticated, but only once. Without this, a socket opened
  * before a session was revoked stayed connected indefinitely: the device could
  * no longer act (every HTTP request 401s) but carried on *receiving* — live
  * notifications and incoming direct messages — until the user happened to
  * reload. Signing a device out has to close its socket too.
+ *
+ * A room rather than a map, because the revoke request may be handled by a
+ * different API process than the one holding the socket. Rooms are what the
+ * Redis adapter shares between processes; a map in this process is not.
  */
-const sessionSockets = new Map();
+export const sessionRoom = (jti) => `session:${jti}`;
 
 /**
  * Presence wire format.
@@ -92,11 +96,7 @@ export const initSocket = (
 
         // Track by session as well as by user, so one device can be cut off
         // without disturbing the user's other devices.
-        const jti = socket.sessionJti;
-        if (jti) {
-            if (!sessionSockets.has(jti)) sessionSockets.set(jti, new Set());
-            sessionSockets.get(jti).add(socket.id);
-        }
+        if (socket.sessionJti) socket.join(sessionRoom(socket.sessionJti));
 
         // Presence: one snapshot to the socket that just arrived, then single
         // user ids to everyone else as people come and go.
@@ -131,12 +131,6 @@ export const initSocket = (
         socket.on('stopTyping', relayTyping('stopTyping'));
 
         socket.on('disconnect', () => {
-            const bySession = sessionSockets.get(socket.sessionJti);
-            if (bySession) {
-                bySession.delete(socket.id);
-                if (bySession.size === 0) sessionSockets.delete(socket.sessionJti);
-            }
-
             const sockets = userSockets.get(userId);
             if (!sockets) return;
             sockets.delete(socket.id);
@@ -176,31 +170,24 @@ export const getIO = () => io;
  * before the socket closes, so it can drop to the login screen instead of
  * silently reconnecting in a loop.
  *
- * Single-instance only: sockets live in this process's memory, so with more
- * than one server the revoked device stays connected to whichever instance
- * holds it. Doing this properly across instances needs the Socket.io Redis
- * adapter, which is the same prerequisite as scaling presence.
+ * Works across processes: both the notice and the disconnect are room
+ * operations, which the Redis adapter forwards to every API process. Redis
+ * delivers one connection's messages in order, so the notice reaches the
+ * device before its socket closes on any process.
  *
- * @returns {number} how many sockets were closed
+ * @returns {number} sockets closed on this process. Sockets on other
+ *   processes are closed too, but cannot be counted synchronously.
  */
 export const disconnectSession = (jti) => {
     if (!io || !jti) return 0;
 
-    const socketIds = sessionSockets.get(jti);
-    if (!socketIds || socketIds.size === 0) return 0;
+    const room = sessionRoom(jti);
+    const local = io.sockets.adapter.rooms.get(room)?.size ?? 0;
 
-    // Copied, because disconnecting mutates the set through the disconnect
-    // handler while we are iterating it.
-    const ids = [...socketIds];
-    for (const id of ids) {
-        const socket = io.sockets.sockets.get(id);
-        if (!socket) continue;
-        socket.emit('session:revoked', { reason: 'This device was signed out' });
-        socket.disconnect(true);
-    }
+    io.to(room).emit('session:revoked', { reason: 'This device was signed out' });
+    io.in(room).disconnectSockets(true);
 
-    sessionSockets.delete(jti);
-    return ids.length;
+    return local;
 };
 
 /** Close the Redis connections, if any. Called on shutdown. */
@@ -214,6 +201,5 @@ export const closeSocketRedis = async () => {
 /** Test helper — drops state between suites. */
 export const resetSocketState = () => {
     userSockets.clear();
-    sessionSockets.clear();
     io = null;
 };

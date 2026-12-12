@@ -16,9 +16,9 @@
  * Uses the seeded demo accounts (aanya, rohan). Local only: it refuses any
  * server that is not on localhost.
  *
- * Checks marked "known gap" describe single-process state that the adapter
- * does not share (presence and device sign-out). They are reported, not
- * failed, until distributed presence lands.
+ * Checks marked "known gap" describe single-process presence state that the
+ * adapter does not share. They are reported, not failed, until distributed
+ * presence lands.
  */
 import { io as connect } from 'socket.io-client';
 
@@ -188,11 +188,11 @@ try {
   const revoked = waitFor(phoneAgain, 'session:revoked');
   const del = await api(A, rohanLaptop.cookie, 'DELETE', '/auth/sessions');
   const gotRevoke = await revoked;
+  await sleep(200);
   record(
-    'known gap: signing a device out closes its socket on the other server',
-    Boolean(gotRevoke) || phoneAgain.disconnected,
-    `HTTP ${del.status}, socket still connected: ${phoneAgain.connected}`,
-    'gap'
+    'signing a device out on A closes its socket on B',
+    Boolean(gotRevoke) && phoneAgain.disconnected,
+    `HTTP ${del.status}, notice: ${Boolean(gotRevoke)}, socket still connected: ${phoneAgain.connected}`
   );
 } catch (err) {
   record('run', false, err.message);

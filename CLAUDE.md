@@ -29,7 +29,7 @@ If a request conflicts with one of these, say so and stop before writing code.
 | Layer | Tech | Hosting |
 |---|---|---|
 | Frontend | React 19, Vite 6, Tailwind v4, React Router 7, Axios, Socket.io client | Vercel, `www.chattrix.online` |
-| Backend | Node.js, Express 5 (ESM), Mongoose 8, Zod 4, Socket.io, JWT cookies | AWS EC2 with pm2, `api.chattrix.online` |
+| Backend | Node.js, Express 5 (ESM), Mongoose 8, Zod 4, Socket.io, JWT cookies | AWS EC2, Docker Compose (API + Redis) behind nginx, `api.chattrix.online` |
 | Data | MongoDB Atlas · Cloudinary for images · Resend / Brevo / SMTP for mail | |
 | Tests | Vitest + Supertest + mongodb-memory-server (backend only) | |
 

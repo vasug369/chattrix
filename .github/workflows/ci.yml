@@ -52,6 +52,58 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # Builds the production image and proves it boots: talks to Mongo and Redis
+  # and answers /api/health. Catches a broken Dockerfile or a missing runtime
+  # dependency on the pull request, before deploy-backend.yml ships it.
+  docker:
+    name: Backend image builds and boots
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          load: true
+          tags: chattrix-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # --network host so the container reaches the service containers on
+      # 127.0.0.1. The secrets are throwaway values for this run only.
+      - name: Boot the image
+        run: |
+          docker run -d --name api --network host \
+            -e MONGO_URI=mongodb://127.0.0.1:27017/chattrix_ci \
+            -e REDIS_URL=redis://127.0.0.1:6379 \
+            -e JWT_SECRET=ci-only-access-secret-0123456789 \
+            -e JWT_REFRESH_SECRET=ci-only-refresh-secret-0123456789 \
+            chattrix-backend:ci
+
+      - name: Wait for /api/health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health; then
+              echo; echo "Healthy after ${i}s"
+              docker logs api
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
   frontend:
     name: Frontend lint and build
     runs-on: ubuntu-latest

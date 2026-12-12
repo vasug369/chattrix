@@ -1,0 +1,75 @@
+# Production stack on the EC2 server: the API and its Redis.
+#
+# GitHub Actions copies this file to ~/chattrix-app on every deploy, so Git
+# stays the single source of truth for how the server runs. The server keeps
+# two files next to it that are never committed:
+#
+#   backend.env  real secrets (Mongo, JWT, mail, Cloudinary). Made once by hand.
+#   .env         one line, BACKEND_IMAGE=<user>/chattrix-backend:<git sha>.
+#                Written by each deploy; Compose reads it to fill ${BACKEND_IMAGE}.
+#
+# Outside Docker: nginx (TLS via certbot) proxies api.chattrix.online to
+# 127.0.0.1:3000. MongoDB is Atlas and the frontend is Vercel.
+
+services:
+  backend:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE is not set; see the header of this file}
+    container_name: chattrix-backend
+    restart: unless-stopped
+    env_file: [backend.env]
+    # These win over backend.env, so a stale value copied from the old pm2
+    # .env cannot point the container at the wrong port or Redis.
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # "redis" is the service name below. Docker's DNS on the compose network
+      # resolves it to the Redis container, whatever IP it gets after a restart.
+      REDIS_URL: redis://redis:6379
+    # 127.0.0.1 only: nginx on the host is the one public entry point. A bare
+    # "3000:3000" would publish the port on every interface, and Docker's own
+    # firewall rules skip ufw, so only the security group would stand in the way.
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    # t3.micro has ~900 MB. The API uses ~120 MB today; the cap stops a leak
+    # from starving nginx and sshd. Swap (2 GB) absorbs short spikes.
+    mem_limit: 450m
+    logging: &logs
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:8-alpine
+    container_name: chattrix-redis
+    restart: unless-stopped
+    # No `ports`: Redis is reachable only from the backend over the private
+    # compose network, never from the host's public interface.
+    #
+    # No volume and persistence off: Redis only carries Socket.io pub/sub and
+    # live presence, both rebuilt from open connections. Chat history is in
+    # MongoDB. maxmemory keeps it to a small, fixed slice of the box.
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 64mb
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    mem_limit: 100m
+    logging: *logs
+
+# Compose puts both services on one user-defined bridge network, which is
+# what gives them name-based DNS. Naming it keeps `docker network ls` readable.
+networks:
+  default:
+    name: chattrix-net
