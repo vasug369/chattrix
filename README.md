@@ -191,8 +191,30 @@ loudly and predictably instead of pointing at somebody else's account.
 
 ## API
 
-All routes are under `/api`. Everything except `/api/auth/*` and
-`/api/health` requires a session cookie.
+Everything except `/auth/*` and `/api/health` requires a session cookie.
+
+### Versions
+
+| Base path | Version | What it is |
+|---|---|---|
+| `/api/v1/...` | v1 | Every contract existing clients rely on |
+| `/api/...` | v1 | Unversioned alias of v1, kept so live clients never break |
+| `/api/v2/...` | v2 | Phase 2 (launch readiness): v1 plus the routes below |
+
+- Every response carries `API-Version: 1` or `API-Version: 2` (exposed to browsers over CORS).
+- **v2 inherits v1.** Routes declared in `routes/v2/` take precedence; everything else falls through to the shared v1 router. A v2 path that matches nothing is `404` in v2.
+- **One set of services.** Versions differ only in the HTTP contract (paths, request and response shapes). Controllers and services are shared, so no business logic is duplicated per version.
+- **v1 changes are additive only.** A change that would break a v1 client (a new required field, a renamed or removed field, a changed meaning) goes in v2.
+- **Same auth, envelope and errors on both.** One session cookie works on every version; responses keep `{ success, data }` and the shared error handler.
+- **Socket events are not versioned by path.** Event payloads only gain fields. A breaking payload change ships as a new event name, and the old one keeps being emitted until no client listens for it.
+- **Deprecation.** Before a version is retired, its responses gain `Deprecation` and `Sunset` headers, and the frontend moves off it first. Nothing is deprecated today.
+
+The frontend stays on the unversioned path and opts into v2 per call: `api.get('/me/export', V2)` (`src/lib/api.js`).
+
+### v2 only
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/v2/me/export` | Download your own data as JSON: account, follows, blocks, posts, comments and messages you sent. Never other people's messages or comments, never secrets. Free; open to unverified accounts; 5 per hour |
 
 ### Auth
 | Method | Path | Purpose |

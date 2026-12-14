@@ -362,6 +362,9 @@ export default function Profile() {
                     <Button variant="ghost" size="sm" onClick={() => navigate('/settings/blocked')}>
                       Blocked accounts
                     </Button>
+                    <Button variant="ghost" size="sm" onClick={() => navigate('/settings/data')}>
+                      Your data
+                    </Button>
                     <Button variant="danger" size="sm" onClick={deleteAccount}>
                       Delete
                     </Button>

@@ -18,6 +18,7 @@ import ForgotPassword from './components/ForgotPassword';
 import Sessions from './components/Sessions';
 import SearchPeople from './components/SearchPeople';
 import BlockedUsers from './components/BlockedUsers';
+import YourData from './components/YourData';
 import AdminReports from './components/admin/AdminReports';
 import AdminReportDetail from './components/admin/AdminReportDetail';
 import AdminUsers from './components/admin/AdminUsers';
@@ -75,6 +76,7 @@ function App() {
             <Route path="/messages" element={<Shell><Messages /></Shell>} />
             <Route path="/sessions" element={<Shell><Sessions /></Shell>} />
             <Route path="/settings/blocked" element={<Shell><BlockedUsers /></Shell>} />
+            <Route path="/settings/data" element={<Shell><YourData /></Shell>} />
 
             <Route path="/admin" element={<AdminPage><AdminReports /></AdminPage>} />
             <Route path="/admin/reports/:id" element={<AdminPage><AdminReportDetail /></AdminPage>} />

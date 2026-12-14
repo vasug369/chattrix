@@ -19,6 +19,10 @@ const dbName = `test_${randomUUID().slice(0, 8)}`;
 
 beforeAll(async () => {
   await mongoose.connect(`${inject('mongoUri')}${dbName}`);
+  // Indexes build in the background after connect. Tests that rely on a unique
+  // index (one open report per person, one notification per event) raced that
+  // build under load and saw a 201 where the index should have given a 409.
+  await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
 });
 
 afterEach(async () => {
