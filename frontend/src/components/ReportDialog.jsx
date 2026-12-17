@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import api, { errorMessage } from '../lib/api';
 import { REPORT_REASONS } from '../lib/moderation';
 import { Banner, Button, TextArea } from './ui/Glass';
+import Icon from './ui/Icon';
 
 const NOUN = { post: 'post', comment: 'comment', message: 'message', user: 'account' };
 
@@ -66,7 +67,7 @@ export default function ReportDialog({ target, onClose, onBlocked }) {
   // fixed-position overlay inside the card that opened it.
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-      <div className="absolute inset-0" style={{ background: 'rgba(4,2,12,0.62)' }} onClick={close} aria-hidden="true" />
+      <div className="absolute inset-0" style={{ background: 'var(--scrim)' }} onClick={close} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
@@ -75,7 +76,7 @@ export default function ReportDialog({ target, onClose, onBlocked }) {
       >
         {sent ? (
           <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <div className="text-4xl" aria-hidden="true">✅</div>
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: 'var(--success-soft)', color: 'var(--success-fg)' }}><Icon name="check" size={28} strokeWidth={2.25} /></div>
             <h2 id="report-title" className="text-lg font-semibold">Report sent</h2>
             <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
               Thanks for helping keep Chattrix safe. Our moderators review reports within 24 hours.
@@ -99,8 +100,8 @@ export default function ReportDialog({ target, onClose, onBlocked }) {
                     key={value}
                     className="flex cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors"
                     style={{
-                      background: on ? 'rgba(139,92,246,0.18)' : 'rgba(255,255,255,0.05)',
-                      border: `1px solid ${on ? 'rgba(139,92,246,0.6)' : 'var(--glass-border)'}`,
+                      background: on ? 'var(--accent-soft)' : 'var(--surface-sunken)',
+                      border: `1px solid ${on ? 'var(--accent)' : 'var(--glass-border)'}`,
                       color: on ? 'var(--text)' : 'var(--text-dim)',
                     }}
                   >

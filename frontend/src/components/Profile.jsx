@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useDocumentTitle } from '../lib/documentTitle';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import PostCard from './PostCard';
 import ReportDialog from './ReportDialog';
 import { Avatar, Banner, Button, EmptyState, Field, GlassCard, Skeleton, TextArea } from './ui/Glass';
 import MoreMenu from './ui/MoreMenu';
+import Icon from './ui/Icon';
 
 /**
  * Profile page for the signed-in user (/profile) and for anybody else
@@ -23,10 +25,13 @@ export default function Profile() {
   const isSelf = !userId || userId === me?.id;
 
   const [profile, setProfile] = useState(null);
+  useDocumentTitle(isSelf ? null : profile?.name);
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState(false);
+  const location = useLocation();
+  // Settings › Account › "Edit profile" lands here with the form open.
+  const [editing, setEditing] = useState(Boolean(location.state?.edit));
   const [draft, setDraft] = useState({ name: '', bio: '' });
   const [formErrors, setFormErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -192,16 +197,6 @@ export default function Profile() {
     }
   };
 
-  const deleteAccount = async () => {
-    if (!window.confirm('Delete your account? Your posts and messages go with it. This cannot be undone.')) return;
-    try {
-      await api.delete('/user/me');
-      navigate('/', { replace: true });
-    } catch (err) {
-      setError(errorMessage(err, 'Could not delete your account'));
-    }
-  };
-
   if (loading) {
     return (
       <GlassCard variant="glass-strong" className="p-6 sm:p-8">
@@ -313,7 +308,7 @@ export default function Profile() {
               </p>
 
               {photoError && (
-                <p className="text-xs" style={{ color: 'var(--danger, #f87171)' }}>{photoError}</p>
+                <p className="text-xs" style={{ color: 'var(--danger, var(--danger-fg))' }}>{photoError}</p>
               )}
             </div>
 
@@ -359,14 +354,9 @@ export default function Profile() {
                     <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
                       Edit profile
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => navigate('/settings/blocked')}>
-                      Blocked accounts
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => navigate('/settings/data')}>
-                      Your data
-                    </Button>
-                    <Button variant="danger" size="sm" onClick={deleteAccount}>
-                      Delete
+                    <Button variant="ghost" size="sm" onClick={() => navigate('/settings')}>
+                      <Icon name="settings" size={16} />
+                      Settings
                     </Button>
                   </>
                 ) : profile.isBlocked ? (
@@ -403,8 +393,8 @@ export default function Profile() {
                     </Button>
                     <MoreMenu
                       items={[
-                        { label: `🚩 Report ${profile.name}`, onSelect: () => setReporting(true) },
-                        { label: `⛔ Block ${profile.name}`, onSelect: () => setConfirmBlock(true), danger: true },
+                        { label: `Report ${profile.name}`, icon: 'flag', onSelect: () => setReporting(true) },
+                        { label: `Block ${profile.name}`, icon: 'ban', onSelect: () => setConfirmBlock(true), danger: true },
                       ]}
                     />
                   </>
@@ -426,7 +416,7 @@ export default function Profile() {
                 aria-labelledby="block-title"
                 aria-describedby="block-desc"
                 className="mt-5 rounded-xl p-4 animate-fade-in"
-                style={{ background: 'rgba(244,63,94,0.10)', border: '1px solid rgba(244,63,94,0.35)' }}
+                style={{ background: 'var(--danger-soft)', border: '1px solid #fecdd3' }}
               >
                 <p id="block-title" className="font-semibold">Block {profile.name}?</p>
                 <p id="block-desc" className="mt-1 text-sm" style={{ color: 'var(--text-dim)' }}>
@@ -450,7 +440,7 @@ export default function Profile() {
                 ['Followers', profile.followerCount ?? 0],
                 ['Following', profile.followingCount ?? 0],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-xl py-3" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                <div key={label} className="rounded-xl py-3" style={{ background: 'var(--surface-sunken)' }}>
                   <p className="text-xl font-bold">{value}</p>
                   <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{label}</p>
                 </div>
@@ -468,11 +458,11 @@ export default function Profile() {
         {!posts.length ? (
           <GlassCard>
             {profile.isBlocked ? (
-              <EmptyState icon="🛡️" title="Posts hidden">
+              <EmptyState icon="shield" title="Posts hidden">
                 Posts from accounts you’ve blocked don’t appear anywhere.
               </EmptyState>
             ) : (
-              <EmptyState icon="📝" title="No posts yet">
+              <EmptyState icon="edit" title="No posts yet">
                 {isSelf ? 'Your posts will appear here once you write one.' : 'This user hasn’t posted yet.'}
               </EmptyState>
             )}

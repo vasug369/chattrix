@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api, { errorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Banner, Button, EmptyState, GlassCard, Skeleton } from './ui/Glass';
+import Icon from './ui/Icon';
 
 /**
  * "Where you're logged in" — every active session, with per-device sign-out.
@@ -45,13 +46,8 @@ const formatIp = (ip) => {
   return ip.replace(/^::ffff:/, '');
 };
 
-const deviceIcon = (device = '') => {
-  if (/iOS|Android/i.test(device)) return '📱';
-  if (/macOS|Windows|Linux/i.test(device)) return '💻';
-  return '🖥️';
-};
 
-export default function Sessions() {
+export default function Sessions({ embedded = false }) {
   const [sessions, setSessions] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -116,9 +112,13 @@ export default function Sessions() {
   const otherCount = (sessions ?? []).filter((s) => !s.current).length;
 
   return (
-    <div className="mx-auto max-w-2xl animate-fade-in">
+    <div className={embedded ? '' : 'mx-auto max-w-2xl animate-fade-in'}>
       <header className="mb-5">
-        <h1 className="text-2xl font-bold gl-gradient-text">Where you&apos;re logged in</h1>
+        {embedded ? (
+          <h2 className="text-lg font-semibold">Where you&apos;re signed in</h2>
+        ) : (
+          <h1 className="text-2xl font-bold">Where you&apos;re signed in</h1>
+        )}
         <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
           Every device with an active Chattrix session. Sign out anything you don&apos;t recognise.
         </p>
@@ -136,7 +136,7 @@ export default function Sessions() {
       )}
 
       {sessions?.length === 0 && (
-        <EmptyState icon="🔒" title="No active sessions">
+        <EmptyState icon="devices" title="No active sessions">
           That shouldn&apos;t be possible while you&apos;re reading this — try reloading.
         </EmptyState>
       )}
@@ -144,7 +144,7 @@ export default function Sessions() {
       <div className="flex flex-col gap-3">
         {sessions?.map((s) => (
           <GlassCard key={s.id} className="flex items-center gap-4 p-4" hover>
-            <span className="text-2xl" aria-hidden="true">{deviceIcon(s.device)}</span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}><Icon name="devices" size={20} /></span>
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -153,9 +153,9 @@ export default function Sessions() {
                   <span
                     className="rounded-full px-2 py-0.5 text-xs font-medium"
                     style={{
-                      background: 'rgba(16,185,129,0.16)',
-                      border: '1px solid rgba(16,185,129,0.35)',
-                      color: '#6ee7b7',
+                      background: 'var(--success-soft)',
+                      border: '1px solid #a7f3d0',
+                      color: 'var(--success-fg)',
                     }}
                   >
                     This device
@@ -173,7 +173,7 @@ export default function Sessions() {
             </div>
 
             <Button
-              variant="danger"
+              variant="ghost"
               size="sm"
               loading={busy === s.id}
               onClick={() => revokeOne(s)}

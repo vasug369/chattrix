@@ -23,7 +23,9 @@ export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3
  * credential just never survived the trip.
  */
 const api = axios.create({
-  baseURL: `${BASE_URL}/api`,
+  // Explicitly v1. The bare /api path is still served as v1 by the server
+  // (legacy alias), but pinning the version makes the contract visible.
+  baseURL: `${BASE_URL}/api/v1`,
   // Auth is cookie-based, so every request must carry credentials. Still
   // required same-origin: axios omits cookies without it.
   withCredentials: true,
@@ -42,8 +44,8 @@ export const SOCKET_URL =
 
 /**
  * Request config for v2 (Phase 2) endpoints: `api.get('/me/export', V2)`.
- * Everything else stays on the unversioned path, which the server serves as
- * v1, so moving a call to v2 is a per-call decision, not a big-bang switch.
+ * Everything else goes to /api/v1, so moving a call to v2 is a per-call
+ * decision, not a big-bang switch.
  */
 export const V2 = { baseURL: `${BASE_URL}/api/v2` };
 

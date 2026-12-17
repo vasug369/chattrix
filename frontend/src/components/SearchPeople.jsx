@@ -3,13 +3,16 @@ import { Link } from 'react-router-dom';
 import api, { errorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Banner, Button, EmptyState, GlassCard, Skeleton } from './ui/Glass';
+import Icon from './ui/Icon';
 
 const PAGE_SIZE = 15;
+/** The server needs 2 letters; one letter matches nearly everyone. */
+const MIN_QUERY = 2;
 
 /**
- * Dedicated people search — separate from the post search on the feed.
- * Backed by the existing `/user/search` endpoint (matches name or email),
- * so only the username half of that is surfaced here.
+ * Dedicated people search, separate from the post search on the feed.
+ * `/user/search` matches display names only (never email addresses) and
+ * needs at least 2 letters. Each result can be followed or messaged directly.
  */
 export default function SearchPeople() {
   const { user: me } = useAuth();
@@ -26,7 +29,7 @@ export default function SearchPeople() {
 
   const runSearch = useCallback(async (pageNum, q) => {
     const trimmed = q.trim();
-    if (!trimmed) {
+    if (trimmed.length < MIN_QUERY) {
       setResults([]);
       setHasMore(false);
       setError('');
@@ -44,10 +47,8 @@ export default function SearchPeople() {
       const { data } = await api.get('/user/search', {
         params: { q: trimmed, page: pageNum, limit: PAGE_SIZE },
       });
-      const items = data.items.map((u) => ({
-        ...u,
-        isFollowing: (u.followers ?? []).some((id) => id === me?.id),
-      }));
+      // The server sends counts and isFollowing, never follower lists.
+      const items = data.items;
       setResults((prev) => (isFirst ? items : [...prev, ...items]));
       setHasMore(data.pagination.page < data.pagination.pages);
       setPage(data.pagination.page);
@@ -58,7 +59,7 @@ export default function SearchPeople() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [me?.id]);
+  }, []);
 
   // Debounced, same pattern as the feed's post search.
   useEffect(() => {
@@ -91,14 +92,15 @@ export default function SearchPeople() {
       <h1 className="mb-4 text-xl font-bold">Search people</h1>
 
       <GlassCard className="mb-5 p-4">
-        <label className="sr-only" htmlFor="input-people-search">Search by username</label>
-        <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="text-lg opacity-60">🔍</span>
+        <label className="sr-only" htmlFor="input-people-search">Search people by name</label>
+        <div className="relative">
+          <Icon name="search" size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
           <input
             id="input-people-search"
+            type="search"
             className="gl-input"
-            style={{ background: 'transparent', border: 'none', boxShadow: 'none', padding: '0.4rem 0' }}
-            placeholder="Search by username…"
+            style={{ paddingLeft: '2.6rem', paddingRight: query ? '2.6rem' : undefined }}
+            placeholder="Search by name…"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -108,9 +110,9 @@ export default function SearchPeople() {
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear search"
-              className="cursor-pointer text-sm opacity-60 transition-opacity hover:opacity-100"
+              className="touch-target absolute right-1 top-1/2 flex -translate-y-1/2 cursor-pointer items-center justify-center rounded-md p-1.5 opacity-70 transition-opacity hover:opacity-100"
             >
-              ✕
+              <Icon name="x" size={16} />
             </button>
           )}
         </div>
@@ -132,18 +134,18 @@ export default function SearchPeople() {
         </div>
       )}
 
-      {!loading && !query.trim() && (
+      {!loading && query.trim().length < MIN_QUERY && (
         <GlassCard>
-          <EmptyState icon="🔎" title="Find someone">
-            Start typing a username to search for people.
+          <EmptyState icon="search" title="Find someone">
+            {query.trim() ? 'Keep typing: at least 2 letters of their name.' : 'Start typing a name to find people.'}
           </EmptyState>
         </GlassCard>
       )}
 
-      {!loading && query.trim() && !results.length && (
+      {!loading && query.trim().length >= MIN_QUERY && !results.length && !error && (
         <GlassCard>
-          <EmptyState icon="🔍" title="No one matched">
-            Nothing found for “{query.trim()}”. Try a different username.
+          <EmptyState icon="search" title="No one matched">
+            Nothing found for “{query.trim()}”. Try a different name.
           </EmptyState>
         </GlassCard>
       )}
@@ -157,19 +159,31 @@ export default function SearchPeople() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{u.name}</p>
                   <p className="truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    {u.followers?.length ?? 0} followers
+                    {u.followerCount ?? 0} {u.followerCount === 1 ? 'follower' : 'followers'}
                   </p>
                 </div>
               </Link>
               {u._id !== me?.id && (
-                <Button
-                  size="sm"
-                  variant={u.isFollowing ? 'ghost' : 'primary'}
-                  loading={followBusyId === u._id}
-                  onClick={() => toggleFollow(u)}
-                >
-                  {u.isFollowing ? 'Following' : 'Follow'}
-                </Button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Link
+                    to="/messages"
+                    state={{ contact: { _id: u._id, name: u.name, pic: u.pic, bio: u.bio } }}
+                    aria-label={`Message ${u.name}`}
+                    title={`Message ${u.name}`}
+                    className="touch-target flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-hover)]"
+                    style={{ color: 'var(--text-dim)' }}
+                  >
+                    <Icon name="chat" size={18} />
+                  </Link>
+                  <Button
+                    size="sm"
+                    variant={u.isFollowing ? 'ghost' : 'primary'}
+                    loading={followBusyId === u._id}
+                    onClick={() => toggleFollow(u)}
+                  >
+                    {u.isFollowing ? 'Following' : 'Follow'}
+                  </Button>
+                </div>
               )}
             </GlassCard>
           ))}

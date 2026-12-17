@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import api, { V2, errorMessage } from '../lib/api';
 import { Banner, Button, GlassCard } from './ui/Glass';
+import Icon from './ui/Icon';
 
 /**
  * Settings › Your data: download everything you have put into Chattrix.
  * Free for everyone, always (product rule 3).
  */
-export default function YourData() {
+export default function YourData({ embedded = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
@@ -34,26 +35,31 @@ export default function YourData() {
   };
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5 animate-fade-in-up">
+    <div className={embedded ? 'flex flex-col gap-4' : 'mx-auto flex max-w-2xl flex-col gap-5 animate-fade-in-up'}>
       <header>
-        <h1 className="text-2xl font-bold">Your data</h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-dim)' }}>
-          Your profile, posts, comments and the messages you sent, free to download any time.
+        {embedded ? (
+          <h2 className="text-lg font-semibold">Your data</h2>
+        ) : (
+          <h1 className="text-2xl font-bold">Your data</h1>
+        )}
+        <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
+          Your profile, posts, comments and the messages you sent. Free to download any time.
         </p>
       </header>
 
       {error && <Banner tone="error" onDismiss={() => setError('')}>{error}</Banner>}
       {done && <Banner tone="success" onDismiss={() => setDone('')}>{done}</Banner>}
 
-      <GlassCard className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="font-semibold">Export my data</h2>
-          <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
+      <GlassCard className="gl-setting p-5">
+        <div className="min-w-0 flex-1 basis-64">
+          <h3 className="font-semibold">Export my data</h3>
+          <p className="mt-0.5 text-sm" style={{ color: 'var(--text-muted)' }}>
             A JSON file. Other people’s messages and comments are theirs, so they aren’t included.
           </p>
         </div>
-        <Button onClick={download} loading={busy} disabled={busy}>
-          Export (JSON)
+        <Button variant="ghost" onClick={download} loading={busy} disabled={busy}>
+          <Icon name="download" size={16} />
+          {busy ? 'Preparing…' : 'Download my data (JSON)'}
         </Button>
       </GlassCard>
     </div>

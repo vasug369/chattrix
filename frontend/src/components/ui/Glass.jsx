@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Icon from './Icon';
 
 /**
  * Shared glassmorphism primitives.
@@ -29,6 +30,7 @@ export function Button({ variant = 'primary', size, className = '', loading = fa
         'gl-btn',
         variant === 'ghost' && 'gl-btn--ghost',
         variant === 'danger' && 'gl-btn--danger',
+        variant === 'text' && 'gl-btn--text',
         size === 'sm' && 'gl-btn--sm',
         className
       )}
@@ -41,8 +43,22 @@ export function Button({ variant = 'primary', size, className = '', loading = fa
   );
 }
 
-export function Field({ label, error, id, className = '', ...rest }) {
+export function Field({ label, error, id, className = '', type, ...rest }) {
   const describedBy = error ? `${id}-error` : undefined;
+  const isPassword = type === 'password';
+  // Password fields get a show/hide toggle so people can check what they
+  // typed (the commonest cause of "it says wrong password but it's right").
+  const [visible, setVisible] = useState(false);
+  const input = (
+    <input
+      id={id}
+      className={isPassword ? 'gl-input !pr-12' : 'gl-input'}
+      aria-invalid={error ? 'true' : undefined}
+      aria-describedby={describedBy}
+      type={isPassword && visible ? 'text' : type}
+      {...rest}
+    />
+  );
   return (
     <div className={className}>
       {label && (
@@ -50,13 +66,24 @@ export function Field({ label, error, id, className = '', ...rest }) {
           {label}
         </label>
       )}
-      <input
-        id={id}
-        className="gl-input"
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={describedBy}
-        {...rest}
-      />
+      {isPassword ? (
+        <div className="relative">
+          {input}
+          <button
+            type="button"
+            className="touch-target absolute inset-y-0 right-1 my-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-hover)]"
+            style={{ color: 'var(--text-muted)' }}
+            aria-label={visible ? 'Hide password' : 'Show password'}
+            aria-pressed={visible}
+            aria-controls={id}
+            onClick={() => setVisible((v) => !v)}
+          >
+            <Icon name={visible ? 'eyeOff' : 'eye'} size={20} />
+          </button>
+        </div>
+      ) : (
+        input
+      )}
       {error && (
         <p id={describedBy} className="mt-1.5 text-xs" style={{ color: 'var(--danger)' }}>
           {error}
@@ -99,9 +126,10 @@ export function TextArea({ label, error, id, className = '', ...rest }) {
 export function Banner({ tone = 'error', children, onDismiss }) {
   if (!children) return null;
   const tones = {
-    error: { bg: 'rgba(244,63,94,0.14)', border: 'rgba(244,63,94,0.35)', fg: '#fda4af' },
-    success: { bg: 'rgba(16,185,129,0.14)', border: 'rgba(16,185,129,0.35)', fg: '#6ee7b7' },
-    info: { bg: 'rgba(139,92,246,0.14)', border: 'rgba(139,92,246,0.35)', fg: '#c4b5fd' },
+    error: { bg: 'var(--danger-soft)', border: '#fecdd3', fg: 'var(--danger-fg)', icon: 'info' },
+    success: { bg: 'var(--success-soft)', border: '#a7f3d0', fg: 'var(--success-fg)', icon: 'check' },
+    info: { bg: 'var(--accent-soft)', border: '#c7d2fe', fg: 'var(--accent-fg)', icon: 'info' },
+    warning: { bg: 'var(--warning-soft)', border: '#fde68a', fg: 'var(--warning-fg)', icon: 'info' },
   };
   const t = tones[tone] ?? tones.error;
 
@@ -111,15 +139,16 @@ export function Banner({ tone = 'error', children, onDismiss }) {
       className="mb-4 flex items-start gap-3 rounded-xl px-4 py-3 text-sm animate-fade-in"
       style={{ background: t.bg, border: `1px solid ${t.border}`, color: t.fg }}
     >
+      <Icon name={t.icon} size={18} className="mt-px" />
       <span className="flex-1">{children}</span>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="cursor-pointer opacity-70 transition-opacity hover:opacity-100"
+          className="-m-1 cursor-pointer rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
         >
-          ✕
+          <Icon name="x" size={16} />
         </button>
       )}
     </div>
@@ -181,11 +210,16 @@ export function Skeleton({ className = '', style, ...rest }) {
 }
 
 /** Centred empty-state block. */
-export function EmptyState({ icon = '✨', title, children }) {
+export function EmptyState({ icon = 'info', title, children, action }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-16 text-center animate-fade-in">
-      <div className="mb-4 text-5xl opacity-60">{icon}</div>
-      <h3 className="mb-2 text-lg font-semibold" style={{ color: 'var(--text-dim)' }}>
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center animate-fade-in">
+      <div
+        className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"
+        style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+      >
+        {typeof icon === 'string' && /^[a-z]+$/.test(icon) ? <Icon name={icon} size={26} /> : <span aria-hidden="true" className="text-2xl">{icon}</span>}
+      </div>
+      <h3 className="mb-1.5 text-lg font-semibold" style={{ color: 'var(--text)' }}>
         {title}
       </h3>
       {children && (
@@ -193,6 +227,7 @@ export function EmptyState({ icon = '✨', title, children }) {
           {children}
         </p>
       )}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }

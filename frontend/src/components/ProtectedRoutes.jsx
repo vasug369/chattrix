@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import PendingDeletion from './PendingDeletion';
 
 // Past this, "Checking your session…" stops being true — the check itself takes
 // well under a second warm, so anything longer is the instance booting.
@@ -17,7 +18,7 @@ const COLD_START_HINT_MS = 3000;
  * navigating between protected pages no longer re-probes the session.
  */
 export default function ProtectedRoute({ children }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
   const [slow, setSlow] = useState(false);
 
@@ -45,6 +46,10 @@ export default function ProtectedRoute({ children }) {
 
   // `state` lets the login page send the user back where they were headed.
   if (!isAuthenticated) return <Navigate to="/" replace state={{ from: location.pathname }} />;
+
+  // During the 30-day grace period the server refuses everything but
+  // cancelling, exporting and signing out, so that is all we show.
+  if (user?.deletionScheduledFor) return <PendingDeletion />;
 
   return children;
 }

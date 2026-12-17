@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { Banner, Button, Field } from './ui/Glass';
+import Icon from './ui/Icon';
 
 /**
  * Two-step password reset: request a code, then redeem it.
@@ -82,11 +83,11 @@ export default function ForgotPassword() {
       <div className="glass-strong w-full max-w-[440px] p-8 sm:p-10 animate-fade-in-up">
         <div className="mb-8 text-center">
           <div
-            className="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-2xl text-3xl"
-            style={{ background: 'var(--accent-gradient-warm)' }}
+            className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
             aria-hidden="true"
           >
-            🔑
+            <Icon name="lock" size={26} />
           </div>
           <h1 className="text-2xl font-bold sm:text-3xl">
             {step === 'request' ? 'Reset your password' : 'Enter your code'}
