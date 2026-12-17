@@ -3,7 +3,7 @@ import * as googleClient from '../config/googleClient.js';
 import { queueMail } from '../config/mailer.js';
 import User from '../models/user.model.js';
 import { badRequest, forbidden, unauthorized } from '../utils/AppError.js';
-import { assertNotSuspended, issueTokens, welcomeEmail } from './authService.js';
+import { assertNotSuspended, consentRecord, issueTokens, welcomeEmail } from './authService.js';
 import { createSession } from './sessionService.js';
 
 /**
@@ -35,7 +35,7 @@ const displayNameFrom = (payload, email) => {
   return candidate.length >= 2 ? candidate : 'New user';
 };
 
-export const signInWithGoogle = async (credential, req) => {
+export const signInWithGoogle = async (credential, req, consent) => {
   if (!env.googleAuthEnabled) {
     // 403 rather than 500: the server is fine, this deployment simply has no
     // GOOGLE_CLIENT_ID. Saying so plainly beats a generic failure when the
@@ -87,7 +87,11 @@ export const signInWithGoogle = async (credential, req) => {
       if (!user.pic && payload.picture) user.pic = payload.picture;
       await user.save();
     } else {
+      // A brand-new account: the same consent and sign-up gate as the
+      // password form. Existing accounts (above) never need it.
+      const consentDoc = consentRecord(consent);
       user = await User.create({
+        consent: consentDoc,
         name: displayNameFrom(payload, email),
         email,
         googleId: payload.sub,

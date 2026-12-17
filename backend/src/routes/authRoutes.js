@@ -1,4 +1,6 @@
 import express from 'express';
+import { legalStatus } from '../config/legal.js';
+import { forbidden } from '../utils/AppError.js';
 import {
     forgotPassword,
     googleSignIn,
@@ -30,7 +32,18 @@ import {
 
 const authRouter = express.Router();
 
-authRouter.post('/register', authLimiter, validateRequest(registerSchema), register);
+// Closed sign-ups answer "closed" before validating the form: listing missing
+// consent fields for a form nobody can submit yet is just noise.
+const registrationOpen = (req, res, next) =>
+    next(
+        legalStatus().registrationOpen
+            ? undefined
+            : forbidden("Sign-ups aren't open yet. They open once our Terms and Privacy Policy are published.", {
+                  code: 'REGISTRATION_CLOSED',
+              })
+    );
+
+authRouter.post('/register', authLimiter, registrationOpen, validateRequest(registerSchema), register);
 authRouter.post('/login', authLimiter, validateRequest(loginSchema), login);
 // Google sign-in. Behind authLimiter like the other credential endpoints:
 // verifying an ID token is a signature check against Google's keys, and an

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import User from '../src/models/user.model.js';
 import * as mailer from '../src/config/mailer.js';
-import { VALID_PASSWORD, app, createUser, request } from './helpers.js';
+import { VALID_PASSWORD, app, createUser, request, CONSENT } from './helpers.js';
 
 /**
  * Codes are stored as bcrypt hashes, so tests cannot read them back out of the
@@ -34,7 +34,7 @@ const captureOtp = () => {
 const registerUnverified = async (email = 'otp@example.com') => {
   await request(app)
     .post('/api/auth/register')
-    .send({ name: 'OTP User', email, password: VALID_PASSWORD })
+    .send({ ...CONSENT, name: 'OTP User', email, password: VALID_PASSWORD })
     .expect(201);
   return email;
 };
@@ -62,7 +62,7 @@ describe('welcome email', () => {
     const email = 'xss@example.com';
     await request(app)
       .post('/api/auth/register')
-      .send({ name: '<img src=x onerror=alert(1)>', email, password: VALID_PASSWORD })
+      .send({ ...CONSENT, name: '<img src=x onerror=alert(1)>', email, password: VALID_PASSWORD })
       .expect(201);
 
     const welcome = spy.mock.calls

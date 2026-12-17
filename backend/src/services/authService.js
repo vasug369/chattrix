@@ -6,6 +6,7 @@ import User, { PERMANENT_SUSPENSION, isSuspended } from '../models/user.model.js
 import { badRequest, conflict, forbidden, unauthorized } from '../utils/AppError.js';
 import { compareOtp, generateOtp, hashOtp, isExpired, otpExpiry } from '../utils/otp.js';
 import { createSession, revokeAllSessionsService } from './sessionService.js';
+import { legalStatus } from '../config/legal.js';
 
 /**
  * Services return values and throw AppError; they no longer receive `res`.
@@ -148,7 +149,42 @@ export const welcomeEmail = (name) => {
   };
 };
 
-export const registerUser = async ({ name, email, password, pic }) => {
+/**
+ * Check a sign-up's consent against what is published right now, and return
+ * the record to store. Throws while sign-ups are closed (either legal document
+ * unpublished) or when the client agreed to an out-of-date version.
+ */
+export const consentRecord = (consent) => {
+  const legal = legalStatus();
+  if (!legal.registrationOpen) {
+    throw forbidden("Sign-ups aren't open yet. They open once our Terms and Privacy Policy are published.", {
+      code: 'REGISTRATION_CLOSED',
+    });
+  }
+  if (!consent?.ageConfirmed) {
+    throw badRequest(`You must be ${legal.minAge} or older to join`, { code: 'CONSENT_REQUIRED' });
+  }
+  if (consent.termsVersion !== legal.terms.version || consent.privacyVersion !== legal.privacy.version) {
+    throw conflict('Our Terms or Privacy Policy changed. Reload the page and review them before signing up.', {
+      code: 'CONSENT_OUTDATED',
+    });
+  }
+  const now = new Date();
+  return {
+    minAge: legal.minAge,
+    ageConfirmedAt: now,
+    termsVersion: legal.terms.version,
+    termsAcceptedAt: now,
+    privacyVersion: legal.privacy.version,
+    privacyAcceptedAt: now,
+  };
+};
+
+export const registerUser = async ({ name, email, password, pic, ageConfirmed, termsVersion, privacyVersion }) => {
+  // Checked before anything else, so a closed sign-up reveals nothing about
+  // which addresses already have accounts.
+  const consent = consentRecord({ ageConfirmed, termsVersion, privacyVersion });
+
   const existing = await User.findOne({ email });
   if (existing) throw conflict('An account with that email already exists');
 
@@ -163,6 +199,7 @@ export const registerUser = async ({ name, email, password, pic }) => {
     verifyOtp: await hashOtp(otp),
     verifyOtpExpiry: otpExpiry(),
     isAccountVerified: false,
+    consent,
   });
 
   // Fire-and-forget: the account exists either way, and awaiting the

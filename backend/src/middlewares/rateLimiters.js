@@ -50,3 +50,11 @@ export const writeLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 30,
 });
+
+/** Data export reads everything a user owns, so it is cheap to abuse. */
+export const exportLimiter = rateLimit({
+  ...base,
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: { success: false, message: 'Too many exports, please try again in an hour' },
+});

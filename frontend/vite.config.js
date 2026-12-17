@@ -7,5 +7,10 @@ export default defineConfig({
   plugins: [react(),
     tailwindcss(),
   ],
- 
+  // `npm test`: component tests in a simulated browser (jsdom).
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.js'],
+    include: ['src/**/*.test.{js,jsx}'],
+  },
 })

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as googleClient from '../src/config/googleClient.js';
 import User from '../src/models/user.model.js';
-import { VALID_PASSWORD, app, request } from './helpers.js';
+import { VALID_PASSWORD, app, request, CONSENT } from './helpers.js';
 
 /**
  * Google's verifier is replaced throughout: the point of these tests is what
@@ -26,7 +26,7 @@ const claims = (overrides = {}) => ({
 const mockGoogle = (payload) =>
   vi.spyOn(googleClient, 'verifyGoogleIdToken').mockResolvedValue(payload);
 
-const signIn = () => request(app).post('/api/auth/google').send({ credential: CREDENTIAL });
+const signIn = () => request(app).post('/api/auth/google').send({ credential: CREDENTIAL, consent: CONSENT });
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -82,7 +82,7 @@ describe('POST /api/auth/google', () => {
   it('links to an existing local account with the same verified email', async () => {
     await request(app)
       .post('/api/auth/register')
-      .send({ name: 'Local User', email: 'both@example.com', password: VALID_PASSWORD })
+      .send({ ...CONSENT, name: 'Local User', email: 'both@example.com', password: VALID_PASSWORD })
       .expect(201);
 
     mockGoogle(claims({ email: 'both@example.com', sub: 'google-subject-2' }));

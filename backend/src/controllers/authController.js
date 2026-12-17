@@ -70,7 +70,8 @@ export const login = asyncHandler(async (req, res) => {
 export const googleSignIn = asyncHandler(async (req, res) => {
     const { user, token, refreshToken, isNewAccount } = await signInWithGoogle(
         req.body.credential,
-        req
+        req,
+        req.body.consent
     );
 
     clearLegacyHostOnlyCookies(res);

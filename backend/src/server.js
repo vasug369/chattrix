@@ -6,6 +6,8 @@ import app from './app.js';
 import { closeSocketRedis, initSocket } from './realtime/socket.js';
 import { describeRedisSetup } from './realtime/redisAdapter.js';
 import { describeMailSetup } from './config/mailer.js';
+import { startDeletionPurger } from './services/deletionService.js';
+import { misconfiguredVersions, publicationBlockers } from './config/legal.js';
 
 /**
  * Process entry point.
@@ -22,6 +24,17 @@ const start = async () => {
     await connectDB();
     server.listen(env.PORT, () => {
         console.log(`Chattrix API listening on http://localhost:${env.PORT}`);
+        // Erase accounts whose 30-day deletion grace period has ended.
+        startDeletionPurger();
+
+        // Sign-ups stay closed until both legal documents are published.
+        const misconfigured = misconfiguredVersions();
+        if (misconfigured.length) {
+            console.error(`Legal: a document version is set but its document is not publishable. Sign-ups are CLOSED.\n  - ${misconfigured.join('\n  - ')}`);
+        } else {
+            const blockers = publicationBlockers();
+            console.log(blockers.length ? `Legal: sign-ups closed until published:\n  - ${blockers.join('\n  - ')}` : 'Legal: Terms and Privacy published; sign-ups open.');
+        }
 
         // A CORS misconfiguration is otherwise invisible from the server side:
         // the request succeeds, the response simply carries no CORS header, and

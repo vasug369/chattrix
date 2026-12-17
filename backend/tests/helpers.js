@@ -14,6 +14,13 @@ const uniqueEmail = () => `user${++counter}.${Date.now()}@example.com`;
  * exercise the same cookie-based auth path as a browser rather than injecting
  * a hand-signed token.
  */
+/** The consent a sign-up must carry: 18+ and the published document versions. */
+export const CONSENT = {
+  ageConfirmed: true,
+  termsVersion: 'terms-test-1',
+  privacyVersion: 'privacy-test-1',
+};
+
 export const createUser = async (overrides = {}) => {
   const payload = {
     name: overrides.name ?? 'Test User',
@@ -21,7 +28,7 @@ export const createUser = async (overrides = {}) => {
     password: overrides.password ?? VALID_PASSWORD,
   };
 
-  await request(app).post('/api/auth/register').send(payload).expect(201);
+  await request(app).post('/api/auth/register').send({ ...payload, ...CONSENT }).expect(201);
 
   if (overrides.verified !== false) {
     await User.updateOne({ email: payload.email }, { $set: { isAccountVerified: true } });

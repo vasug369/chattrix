@@ -124,7 +124,7 @@ export default function ProfileDrawer({ userId, fallback, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg px-2 py-1 text-lg leading-none transition-colors hover:bg-white/10"
+            className="cursor-pointer rounded-lg px-2 py-1 text-lg leading-none transition-colors hover:bg-[var(--surface-hover)]"
             style={{ color: 'var(--text-dim)' }}
             aria-label="Close profile"
           >
@@ -179,7 +179,7 @@ export default function ProfileDrawer({ userId, fallback, onClose }) {
               <div
                 className="mt-6 grid grid-cols-3 rounded-xl py-3 text-center"
                 style={{
-                  background: 'rgba(255,255,255,0.04)',
+                  background: 'var(--surface-sunken)',
                   border: '1px solid var(--glass-border)',
                 }}
               >

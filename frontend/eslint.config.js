@@ -30,4 +30,9 @@ export default [
       ],
     },
   },
+  // Component tests run in Node (Vitest + jsdom).
+  {
+    files: ['src/test/**/*.{js,jsx}'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
 ]

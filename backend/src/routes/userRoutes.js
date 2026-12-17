@@ -1,7 +1,9 @@
 import express from "express";
 import {
     blockUser,
+    cancelMyDeletion,
     deleteMe,
+    sendDeleteCode,
     followUser,
     getAllUsers,
     getMe,
@@ -19,6 +21,7 @@ import { avatarUpload } from '../config/cloudinaryConfig.js';
 import { writeLimiter } from '../middlewares/rateLimiters.js';
 import { validate } from '../middlewares/validate.js';
 import {
+    deleteAccountSchema,
     followParamSchema,
     listUsersSchema,
     searchUsersSchema,
@@ -39,7 +42,10 @@ userRouter.patch('/me', writeLimiter, validate(updateProfileSchema), updateMe);
 // parsing every profile edit as multipart.
 userRouter.post('/me/avatar', writeLimiter, avatarUpload.single('pic'), updateMyAvatar);
 userRouter.delete('/me/avatar', writeLimiter, removeMyAvatar);
-userRouter.delete('/me', writeLimiter, deleteMe);
+// Deletion: DELETE /me re-authenticates and schedules it (30-day grace).
+userRouter.delete('/me', writeLimiter, validate(deleteAccountSchema), deleteMe);
+userRouter.post('/me/deletion/code', writeLimiter, sendDeleteCode);
+userRouter.post('/me/deletion/cancel', writeLimiter, cancelMyDeletion);
 userRouter.get('/me/blocked', listBlocked);
 
 userRouter.get('/is-following/:id', validate(userIdParamSchema), isFollowing);

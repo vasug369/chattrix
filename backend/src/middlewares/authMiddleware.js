@@ -115,6 +115,28 @@ export const authMiddleware = async (req, res, next) => {
   }
 };
 
+/**
+ * During the deletion grace period an account can only see itself, cancel
+ * the deletion, export its data, or sign out. Everything else is refused, so
+ * a hidden account can't keep posting or messaging. `allowed` paths are
+ * relative to where the middleware is mounted.
+ */
+const PENDING_DELETION_ALLOWED = new Set([
+  'GET /user/me',
+  'POST /user/me/deletion/cancel',
+]);
+
+export const restrictPendingDeletion = (req, res, next) => {
+  if (!req.user?.deletionScheduledFor) return next();
+  if (PENDING_DELETION_ALLOWED.has(`${req.method} ${req.path.replace(/\/+$/, '')}`)) return next();
+  return next(
+    forbidden('This account is scheduled for deletion. Keep your account to use Chattrix again.', {
+      code: 'ACCOUNT_PENDING_DELETION',
+      scheduledFor: req.user.deletionScheduledFor,
+    })
+  );
+};
+
 /** Admin-only routes. The role is read from the database on every request. */
 export const requireAdmin = (req, res, next) => {
   if (req.user?.role !== 'admin') return next(forbidden('Admins only'));
