@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import User from '../src/models/user.model.js';
-import { VALID_PASSWORD, app, createUser, request } from './helpers.js';
+import { CONSENT, VALID_PASSWORD, app, createUser, request } from './helpers.js';
 
 describe('POST /api/auth/register', () => {
   it('creates an account and returns the public user shape', async () => {
     const res = await request(app)
       .post('/api/auth/register')
-      .send({ name: 'Ada Lovelace', email: 'ada@example.com', password: VALID_PASSWORD })
+      .send({ ...CONSENT, name: 'Ada Lovelace', email: 'ada@example.com', password: VALID_PASSWORD })
       .expect(201);
 
     expect(res.body.success).toBe(true);
@@ -20,7 +20,7 @@ describe('POST /api/auth/register', () => {
   it('stores the password hashed, never in plaintext', async () => {
     await request(app)
       .post('/api/auth/register')
-      .send({ name: 'Grace Hopper', email: 'grace@example.com', password: VALID_PASSWORD })
+      .send({ ...CONSENT, name: 'Grace Hopper', email: 'grace@example.com', password: VALID_PASSWORD })
       .expect(201);
 
     const user = await User.findOne({ email: 'grace@example.com' }).select('+password +verifyOtp');
@@ -34,7 +34,7 @@ describe('POST /api/auth/register', () => {
   it('lowercases and trims the email', async () => {
     await request(app)
       .post('/api/auth/register')
-      .send({ name: 'Case Test', email: '  MiXeD@Example.COM  ', password: VALID_PASSWORD })
+      .send({ ...CONSENT, name: 'Case Test', email: '  MiXeD@Example.COM  ', password: VALID_PASSWORD })
       .expect(201);
 
     expect(await User.findOne({ email: 'mixed@example.com' })).not.toBeNull();
@@ -42,8 +42,8 @@ describe('POST /api/auth/register', () => {
 
   it('rejects a duplicate email with 409', async () => {
     const body = { name: 'First', email: 'dupe@example.com', password: VALID_PASSWORD };
-    await request(app).post('/api/auth/register').send(body).expect(201);
-    const res = await request(app).post('/api/auth/register').send(body).expect(409);
+    await request(app).post('/api/auth/register').send({ ...body, ...CONSENT }).expect(201);
+    const res = await request(app).post('/api/auth/register').send({ ...body, ...CONSENT }).expect(409);
     expect(res.body.success).toBe(false);
   });
 
@@ -55,7 +55,7 @@ describe('POST /api/auth/register', () => {
     ['password without uppercase', { name: 'Ok Name', email: 'a@b.com', password: 'lowercase1' }, 'password'],
     ['password without a digit', { name: 'Ok Name', email: 'a@b.com', password: 'NoDigitsHere' }, 'password'],
   ])('rejects %s with 422 naming the field', async (_label, payload, field) => {
-    const res = await request(app).post('/api/auth/register').send(payload).expect(422);
+    const res = await request(app).post('/api/auth/register').send({ ...payload, ...CONSENT }).expect(422);
     expect(res.body.message).toBe('Validation failed');
     expect(res.body.details.fields).toHaveProperty(field);
   });
@@ -63,7 +63,7 @@ describe('POST /api/auth/register', () => {
   it('ignores unexpected fields rather than persisting them', async () => {
     await request(app)
       .post('/api/auth/register')
-      .send({
+      .send({ ...CONSENT,
         name: 'Sneaky',
         email: 'sneaky@example.com',
         password: VALID_PASSWORD,

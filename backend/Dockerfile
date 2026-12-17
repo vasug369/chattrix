@@ -22,6 +22,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 #   docker compose exec backend npm run set-role -- <email> admin
 COPY src ./src
 COPY scripts ./scripts
+# The Terms and Privacy text the app serves and checks before opening sign-ups.
+COPY legal ./legal
 
 # Never run as root inside the container. The official image ships a `node`
 # user for exactly this.

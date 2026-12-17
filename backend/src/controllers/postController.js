@@ -12,6 +12,8 @@ import {
 } from '../services/postService.js';
 import { notify, removeNotification } from '../services/notificationService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { postLabel } from '../utils/postLabel.js';
+import { assertCanPost } from '../services/communityService.js';
 import { badRequest } from '../utils/AppError.js';
 import { cloudinaryEnabled } from '../config/cloudinaryConfig.js';
 
@@ -25,8 +27,14 @@ export const createPost = asyncHandler(async (req, res) => {
         postData.pic = req.file.path;
     }
 
+    if (postData.community) await assertCanPost(postData.community, req.user._id);
+    else delete postData.community;
+
     const newPost = await createPostService(postData);
-    const populated = await newPost.populate('author', 'name pic');
+    const populated = await newPost.populate([
+        { path: 'author', select: 'name pic' },
+        { path: 'community', select: 'name slug visibility' },
+    ]);
     res.status(201).json({ success: true, data: populated });
 });
 
@@ -69,7 +77,7 @@ export const likePost = asyncHandler(async (req, res) => {
             actor: req.user._id,
             type: 'like',
             post: post._id,
-            preview: post.title,
+            preview: postLabel(post),
         });
     } else {
         // Withdraw the notification too, so an unliked post stops nagging.

@@ -1,4 +1,5 @@
 import User from '../models/user.model.js';
+import Membership from '../models/membership.model.js';
 import Post from '../models/post.model.js';
 import Message from '../models/message.model.js';
 import { notFound } from '../utils/AppError.js';
@@ -15,7 +16,7 @@ const person = (u) => (u ? { id: String(u._id), name: u.name } : null);
  */
 export const buildExport = async (userId) => {
   const user = await User.findById(userId)
-    .select('name email bio pic authProviders isAccountVerified createdAt followers following blocked')
+    .select('name email bio pic authProviders isAccountVerified createdAt followers following blocked consent deletionRequestedAt deletionScheduledFor')
     .populate('followers following blocked', 'name')
     .lean();
   if (!user) throw notFound('User not found');
@@ -44,10 +45,17 @@ export const buildExport = async (userId) => {
       authProviders: user.authProviders,
       emailVerified: user.isAccountVerified,
       createdAt: user.createdAt,
+      // What was agreed to at sign-up (age, document versions, timestamps).
+      consent: user.consent ?? null,
+      deletionRequestedAt: user.deletionRequestedAt ?? null,
+      deletionScheduledFor: user.deletionScheduledFor ?? null,
     },
     following: (user.following ?? []).map(person),
     followers: (user.followers ?? []).map(person),
     blocked: (user.blocked ?? []).map(person),
+    communities: (await Membership.find({ user: userId }).populate('community', 'name slug').lean())
+      .filter((m) => m.community)
+      .map((m) => ({ name: m.community.name, slug: m.community.slug, role: m.role, status: m.status, since: m.createdAt })),
     posts: posts.map((p) => ({
       id: String(p._id),
       title: p.title,

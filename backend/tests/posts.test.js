@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Post from '../src/models/post.model.js';
-import { createPost, createUser } from './helpers.js';
+import { VALID_PASSWORD, createPost, createUser } from './helpers.js';
+import { purgeDueAccounts } from '../src/services/deletionService.js';
 
 describe('post CRUD', () => {
   it('creates a post attributed to the session user', async () => {
@@ -212,7 +213,9 @@ describe('account deletion', () => {
     await createPost(user.agent, { title: 'Doomed post' });
     await follower.agent.put(`/api/user/${user.id}/follow`).expect(200);
 
-    await user.agent.delete('/api/user/me').expect(200);
+    await user.agent.delete('/api/user/me').send({ password: VALID_PASSWORD }).expect(200);
+    // Erased when the 30-day grace period ends; run the purge as if it had.
+    await purgeDueAccounts(new Date(Date.now() + 31 * 24 * 60 * 60 * 1000));
 
     // Deleting only the User document left orphaned posts and dangling
     // follower ids that rendered as "Unknown" throughout the UI.

@@ -173,3 +173,24 @@ describe('notification ownership', () => {
     expect(still.body.items[0].readAt).toBeNull();
   });
 });
+
+describe('people-to-follow list', () => {
+  it('leaves out me, admins, suspended and unverified accounts', async () => {
+    const me = await createUser();
+    const good = await createUser({ name: 'Good' });
+    const admin = await createUser({ name: 'Staff' });
+    const banned = await createUser({ name: 'Banned' });
+    await createUser({ name: 'Unverified', verified: false });
+    await User.updateOne({ _id: admin.id }, { $set: { role: 'admin' } });
+    await User.updateOne({ _id: banned.id }, { $set: { suspendedUntil: new Date(Date.now() + 86400000) } });
+
+    const res = await me.agent.get('/api/user/getAllUsers').expect(200);
+    const names = res.body.items.map((u) => u.name);
+    expect(names).toContain('Good');
+    expect(names).not.toContain('Staff');
+    expect(names).not.toContain('Banned');
+    expect(names).not.toContain('Unverified');
+    expect(res.body.items.map((u) => u._id)).not.toContain(me.id);
+    expect(good.id).toBeTruthy();
+  });
+});

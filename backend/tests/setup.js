@@ -11,6 +11,11 @@ process.env.OTP_MAX_ATTEMPTS = '5';
 // Turns on the Google sign-in route. No network call is ever made: the tests
 // replace the token verifier, so this only has to be non-empty.
 process.env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
+// Sign-ups only open once both legal documents are published. The fixtures
+// in tests/fixtures/legal are published documents at these versions.
+process.env.LEGAL_DIR = new URL('./fixtures/legal', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+process.env.TERMS_VERSION = 'terms-test-1';
+process.env.PRIVACY_VERSION = 'privacy-test-1';
 
 // One mongod for the whole run (see globalSetup.js), but a separate database
 // per test file: mongoose is a process-wide singleton, so sharing a database

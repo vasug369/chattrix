@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Conversation from '../src/models/conversation.model.js';
 import Message from '../src/models/message.model.js';
-import { createUser } from './helpers.js';
+import { createPost, createUser } from './helpers.js';
 
 describe('direct messages', () => {
   it('sends a message and creates the conversation once', async () => {
@@ -144,5 +144,66 @@ describe('conversation sidebar', () => {
 
     const res = await me.agent.get('/api/messages/users').expect(200);
     expect(res.body.items.find((u) => u.name === 'Them').unreadCount).toBe(0);
+  });
+});
+
+describe('reply privately (post context on a DM)', () => {
+  it('stores the post reference and returns it to both people', async () => {
+    const author = await createUser();
+    const reader = await createUser();
+    const post = await createPost(author.agent, { title: 'Hackathon this Saturday' });
+
+    const sent = await reader.agent
+      .post(`/api/messages/send/${author.id}`)
+      .send({ message: 'Is the hardware track open?', replyToPostId: post._id })
+      .expect(201);
+    expect(sent.body.data.replyTo).toEqual({ post: post._id, title: 'Hackathon this Saturday' });
+
+    const thread = await author.agent.get(`/api/messages/${reader.id}`).expect(200);
+    expect(thread.body.items[0].replyTo.title).toBe('Hackathon this Saturday');
+  });
+
+  it("refuses a post that isn't the recipient's", async () => {
+    const author = await createUser();
+    const other = await createUser();
+    const reader = await createUser();
+    const post = await createPost(author.agent);
+
+    await reader.agent
+      .post(`/api/messages/send/${other.id}`)
+      .send({ message: 'hi', replyToPostId: post._id })
+      .expect(400);
+    expect(await Message.countDocuments()).toBe(0);
+  });
+
+  it('rejects a malformed post id and unknown fields', async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await a.agent.post(`/api/messages/send/${b.id}`).send({ message: 'hi', replyToPostId: 'nope' }).expect(422);
+    await a.agent.post(`/api/messages/send/${b.id}`).send({ message: 'hi', extra: 1 }).expect(422);
+  });
+
+  it('still sends plain messages without a reference (v1 contract)', async () => {
+    const a = await createUser();
+    const b = await createUser();
+    const res = await a.agent.post(`/api/messages/send/${b.id}`).send({ message: 'plain' }).expect(201);
+    expect(res.body.data.replyTo).toBeUndefined();
+  });
+});
+
+describe('inbox previews', () => {
+  it('returns the latest message per conversation, newest conversation first', async () => {
+    const me = await createUser();
+    const older = await createUser({ name: 'Older' });
+    const newer = await createUser({ name: 'Newer' });
+
+    await older.agent.post(`/api/messages/send/${me.id}`).send({ message: 'first from older' }).expect(201);
+    await me.agent.post(`/api/messages/send/${older.id}`).send({ message: 'my reply to older' }).expect(201);
+    await newer.agent.post(`/api/messages/send/${me.id}`).send({ message: 'hello from newer' }).expect(201);
+
+    const res = await me.agent.get('/api/messages/users').expect(200);
+    expect(res.body.items.map((u) => u.name)).toEqual(['Newer', 'Older']);
+    expect(res.body.items[0].lastMessage).toMatchObject({ text: 'hello from newer', fromMe: false });
+    expect(res.body.items[1].lastMessage).toMatchObject({ text: 'my reply to older', fromMe: true });
   });
 });

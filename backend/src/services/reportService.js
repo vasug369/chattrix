@@ -14,7 +14,7 @@ const resolveTarget = async (reporterId, { targetType, targetId, postId }) => {
     if (targetType === "post") {
         const post = await Post.findById(targetId).select("author title content").lean();
         if (!post || (await isBlockedBetween(reporterId, post.author))) throw notFound("Post not found");
-        return { targetUser: post.author, snapshot: `${post.title}\n\n${post.content}`, post: null };
+        return { targetUser: post.author, snapshot: post.title ? `${post.title}\n\n${post.content}` : post.content, post: null };
     }
 
     if (targetType === "comment") {

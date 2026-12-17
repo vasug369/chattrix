@@ -4,12 +4,36 @@ import User from "../models/user.model.js";
 import Notification from "../models/notification.model.js";
 import Conversation from "../models/conversation.model.js";
 import Message from "../models/message.model.js";
+import Report from "../models/report.model.js";
+import Session from "../models/session.model.js";
 import { destroyImage } from "../config/cloudinaryConfig.js";
 import { badRequest, forbidden, notFound } from "../utils/AppError.js";
 import { escapeRegex } from "../utils/sanitize.js";
 import { hiddenUserIds, isBlockedBetween } from "./blockService.js";
+import { releaseUserCommunities } from "./communityService.js";
 
+// Loaded so counts can be computed, but follower/following *lists* never
+// leave the server: toPublicProfile reduces them to counts plus whether the
+// viewer follows this person.
 const PUBLIC_FIELDS = "name pic bio followers following isAccountVerified createdAt";
+
+/** The shape any other signed-in user may see. No email, no follower lists. */
+export const toPublicProfile = (user, viewerId) => {
+    if (!user) return user;
+    const u = typeof user.toObject === "function" ? user.toObject() : user;
+    const viewer = viewerId != null ? String(viewerId) : null;
+    return {
+        _id: u._id,
+        name: u.name,
+        pic: u.pic ?? "",
+        bio: u.bio ?? "",
+        isAccountVerified: Boolean(u.isAccountVerified),
+        createdAt: u.createdAt,
+        followerCount: u.followers?.length ?? 0,
+        followingCount: u.following?.length ?? 0,
+        isFollowing: viewer != null && (u.followers ?? []).some((id) => String(id) === viewer),
+    };
+};
 
 export const getUserService = async (userId) => {
     // Explicit field list: the previous `User.findById(userId)` with no
@@ -17,7 +41,7 @@ export const getUserService = async (userId) => {
     // caller who knew a user id.
     const user = await User.findById(userId).select(PUBLIC_FIELDS);
     if (!user) throw notFound("User not found");
-    return user;
+    return toPublicProfile(user, userId);
 };
 
 /**
@@ -30,23 +54,18 @@ export const getUserService = async (userId) => {
 export const getPublicProfileService = async (targetId, viewerId) => {
     const isOther = viewerId != null && targetId.toString() !== viewerId.toString();
     const [user, blockedByTarget, blockedByViewer] = await Promise.all([
-        User.findById(targetId).select(PUBLIC_FIELDS).lean(),
+        User.findById(targetId).select(`${PUBLIC_FIELDS} deletionScheduledFor`).lean(),
         isOther ? User.exists({ _id: targetId, blocked: viewerId }) : null,
         isOther ? User.exists({ _id: viewerId, blocked: targetId }) : null,
     ]);
-    if (!user || blockedByTarget) throw notFound("User not found");
+    if (!user || blockedByTarget || (isOther && user.deletionScheduledFor)) throw notFound("User not found");
 
     const postCount = await Post.countDocuments({ author: targetId });
 
     return {
-        ...user,
+        ...toPublicProfile(user, viewerId),
         isBlocked: Boolean(blockedByViewer),
-        followerCount: user.followers?.length ?? 0,
-        followingCount: user.following?.length ?? 0,
         postCount,
-        isFollowing:
-            viewerId != null &&
-            (user.followers ?? []).some((id) => id.toString() === viewerId.toString()),
         isSelf: viewerId != null && targetId.toString() === viewerId.toString(),
     };
 };
@@ -161,20 +180,43 @@ export const isFollowingService = async (userId, targetId) => {
     return user.following.some((id) => id.toString() === targetId.toString());
 };
 
+/** Cloudinary public id from a delivery URL (".../upload/v123/folder/name.jpg" -> "folder/name"). */
+const publicIdFromUrl = (url = "") => {
+    const m = /\/upload\/(?:v\d+\/)?(.+?)\.[a-z0-9]+$/i.exec(url);
+    return m ? m[1] : null;
+};
+
 /**
- * Delete the caller's account and everything that pointed at it.
+ * Permanently erase an account and everything tied to it. Runs when a
+ * deletion's grace period ends (deletionService.purgeDueAccounts).
  *
- * The previous version deleted only the User document, leaving orphaned posts,
- * comments, messages and follow references behind that then rendered as
- * "Unknown" throughout the UI.
+ * Erased: the profile and avatar; their posts (with images), comments and
+ * likes; follows and blocks in both directions; direct messages and
+ * conversations; notifications; sessions; reports they filed; community
+ * memberships (communities they own pass to the next moderator or member,
+ * or are deleted if empty).
+ *
+ * Kept: reports *about* them and moderators' audit entries, which record
+ * safety decisions rather than their content.
  */
 export const deleteUserService = async (userId) => {
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("+picPublicId");
     if (!user) throw notFound("User not found");
 
     const id = new mongoose.Types.ObjectId(userId);
 
+    const posts = await Post.find({ author: id }).select("pic").lean();
     await Promise.all([
+        destroyImage(user.picPublicId),
+        ...posts.map((p) => destroyImage(publicIdFromUrl(p.pic))),
+    ]);
+
+    await releaseUserCommunities(id);
+
+    await Promise.all([
+        Session.deleteMany({ user: id }),
+        Report.deleteMany({ reporter: id }),
+        User.updateMany({ blocked: id }, { $pull: { blocked: id, blockedFollows: { user: id } } }),
         Post.deleteMany({ author: id }),
         Post.updateMany({ likes: id }, { $pull: { likes: id } }),
         Post.updateMany({ "comments.author": id }, { $pull: { comments: { author: id } } }),
@@ -190,7 +232,15 @@ export const deleteUserService = async (userId) => {
 };
 
 export const getAllUsersService = async ({ page, limit }, viewerId) => {
-    const filter = { _id: { $nin: await hiddenUserIds(viewerId) } };
+    // This list feeds "People to follow", so it only offers people worth
+    // following: never yourself, staff accounts, suspended accounts or
+    // accounts that haven't verified their email (the usual spam source).
+    const filter = {
+        _id: { $nin: [viewerId, ...(await hiddenUserIds(viewerId))] },
+        role: { $ne: "admin" },
+        isAccountVerified: true,
+        $or: [{ suspendedUntil: null }, { suspendedUntil: { $lte: new Date() } }],
+    };
     const [items, total] = await Promise.all([
         User.find(filter)
             .select(PUBLIC_FIELDS)
@@ -202,7 +252,7 @@ export const getAllUsersService = async ({ page, limit }, viewerId) => {
     ]);
 
     return {
-        items,
+        items: items.map((u) => toPublicProfile(u, viewerId)),
         pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 },
     };
 };
@@ -210,8 +260,11 @@ export const getAllUsersService = async ({ page, limit }, viewerId) => {
 export const searchUsersService = async (query, { page, limit }, excludeId) => {
     const term = escapeRegex(query);
     const hidden = await hiddenUserIds(excludeId);
+    // Display name only. Matching on email let anyone list every account on
+    // a domain (search "college.edu") and confirm whether an address has an
+    // account at all.
     const filter = {
-        $or: [{ name: { $regex: term, $options: "i" } }, { email: { $regex: term, $options: "i" } }],
+        name: { $regex: term, $options: "i" },
         ...(excludeId ? { _id: { $nin: [excludeId, ...hidden] } } : {}),
     };
 
@@ -225,7 +278,7 @@ export const searchUsersService = async (query, { page, limit }, excludeId) => {
     ]);
 
     return {
-        items,
+        items: items.map((u) => toPublicProfile(u, excludeId)),
         pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 },
     };
 };

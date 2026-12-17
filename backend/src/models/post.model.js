@@ -27,11 +27,19 @@ const commentSchema = new mongoose.Schema({
 });
 
 const postSchema = new mongoose.Schema({
+    // Optional: most posts are a thought or a photo, not an article.
     title: {
         type: String,
-        required: true,
         trim: true,
         maxlength: 120,
+        default: "",
+    },
+    // Set when the post was made inside a community; null for a personal post.
+    community: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Community",
+        default: null,
+        index: true,
     },
     content: {
         type: String,
