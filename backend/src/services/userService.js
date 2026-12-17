@@ -220,6 +220,7 @@ export const deleteUserService = async (userId) => {
         Post.deleteMany({ author: id }),
         Post.updateMany({ likes: id }, { $pull: { likes: id } }),
         Post.updateMany({ "comments.author": id }, { $pull: { comments: { author: id } } }),
+        Post.updateMany({ "comments.likes": id }, { $pull: { "comments.$[].likes": id } }),
         User.updateMany({ followers: id }, { $pull: { followers: id } }),
         User.updateMany({ following: id }, { $pull: { following: id } }),
         Notification.deleteMany({ $or: [{ recipient: id }, { actor: id }] }),

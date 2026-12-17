@@ -24,6 +24,17 @@ const commentSchema = new mongoose.Schema({
         type: String,
         trim: true,
     },
+    /** Set on a reply: the top-level comment it answers. One level deep. */
+    parent: {
+        type: mongoose.Schema.Types.ObjectId,
+        default: null,
+    },
+    likes: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        },
+    ],
 });
 
 const postSchema = new mongoose.Schema({

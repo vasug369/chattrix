@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-export const NOTIFICATION_TYPES = ["like", "comment", "follow", "message"];
+export const NOTIFICATION_TYPES = ["like", "comment", "follow", "message", "reply", "comment_like"];
 
 const notificationSchema = new mongoose.Schema(
     {

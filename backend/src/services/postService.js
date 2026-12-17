@@ -123,13 +123,34 @@ export const getUserPostsService = async (userId, pagination, viewerId) => {
     return paginate(Post.find(filter), pagination, filter, hidden);
 };
 
-export const commentPostService = async (postId, user, content) => {
+/** A comment on a post the viewer can see; hidden authors read as missing. */
+const findVisibleComment = async (post, commentId, viewerId) => {
+    const comment = post.comments.id(commentId);
+    if (!comment) throw notFound("Comment not found");
+    const hidden = new Set((await hiddenUserIds(viewerId)).map(String));
+    if (hidden.has(String(comment.author))) throw notFound("Comment not found");
+    return comment;
+};
+
+/**
+ * Add a comment, or a reply when `parentId` is given. Replies are one level
+ * deep, as on Instagram: replying to a reply attaches to its top-level
+ * comment.
+ */
+export const commentPostService = async (postId, user, content, parentId = null) => {
     const post = await findVisiblePost(postId, user._id);
+
+    let parent = null;
+    if (parentId) {
+        parent = await findVisibleComment(post, parentId, user._id);
+        if (parent.parent) parent = post.comments.id(parent.parent) ?? parent;
+    }
 
     post.comments.push({
         author: user._id,
         content,
         name: user.name,
+        parent: parent?._id ?? null,
         createdAt: new Date(),
     });
     await post.save();
@@ -137,7 +158,38 @@ export const commentPostService = async (postId, user, content) => {
     return {
         post: await post.populate("author", AUTHOR_FIELDS),
         comment: post.comments[post.comments.length - 1],
+        parent,
     };
+};
+
+export const toggleCommentLikeService = async (postId, commentId, userId) => {
+    const post = await findVisiblePost(postId, userId);
+    const comment = await findVisibleComment(post, commentId, userId);
+
+    const id = userId.toString();
+    const alreadyLiked = comment.likes.some((likeId) => likeId.toString() === id);
+    if (alreadyLiked) {
+        comment.likes = comment.likes.filter((likeId) => likeId.toString() !== id);
+    } else {
+        comment.likes.push(userId);
+    }
+    await post.save();
+
+    return { post, comment, liked: !alreadyLiked, likes: comment.likes };
+};
+
+/**
+ * Who liked a post (or one of its comments), for anyone who can see it.
+ * Blocked accounts and accounts pending deletion are left out, newest first.
+ */
+export const likersService = async (postId, viewerId, commentId = null) => {
+    const post = await findVisiblePost(postId, viewerId);
+    const ids = commentId ? (await findVisibleComment(post, commentId, viewerId)).likes : post.likes;
+    const hidden = new Set((await hiddenUserIds(viewerId)).map(String));
+    const visible = ids.map(String).filter((id) => !hidden.has(id)).reverse();
+    const users = await User.find({ _id: { $in: visible } }).select("name pic").lean();
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    return visible.map((id) => byId.get(id)).filter(Boolean);
 };
 
 export const toggleLikeService = async (postId, userId) => {

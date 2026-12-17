@@ -6,7 +6,9 @@ import {
     getPostByIdService,
     getPostsService,
     getUserPostsService,
+    likersService,
     searchPostsService,
+    toggleCommentLikeService,
     toggleLikeService,
     updatePostService,
 } from '../services/postService.js';
@@ -97,21 +99,47 @@ export const likePost = asyncHandler(async (req, res) => {
 });
 
 export const commentPost = asyncHandler(async (req, res) => {
-    const { post, comment } = await commentPostService(
+    const { post, comment, parent } = await commentPostService(
         req.params.postId,
         req.user,
-        req.body.content
+        req.body.content,
+        req.body.parentId
     );
 
-    await notify({
-        recipient: post.author._id ?? post.author,
-        actor: req.user._id,
-        type: 'comment',
-        post: post._id,
-        preview: comment.content.slice(0, 140),
-    });
+    const postAuthor = String(post.author._id ?? post.author);
+    const preview = comment.content.slice(0, 140);
+    // A reply tells the person replied to; the post's author hears about it
+    // as a comment unless they are that person.
+    if (parent) {
+        await notify({ recipient: parent.author, actor: req.user._id, type: 'reply', post: post._id, preview });
+    }
+    if (!parent || String(parent.author) !== postAuthor) {
+        await notify({ recipient: postAuthor, actor: req.user._id, type: 'comment', post: post._id, preview });
+    }
 
     res.status(201).json({ success: true, data: post });
+});
+
+export const likeComment = asyncHandler(async (req, res) => {
+    const { post, comment, liked, likes } = await toggleCommentLikeService(
+        req.params.postId,
+        req.params.commentId,
+        req.user._id
+    );
+    const target = { recipient: comment.author, actor: req.user._id, type: 'comment_like', post: post._id };
+    if (liked) await notify({ ...target, preview: comment.content.slice(0, 140) });
+    else await removeNotification(target);
+
+    res.status(200).json({
+        success: true,
+        message: liked ? 'Comment liked' : 'Like removed',
+        data: { liked, likeCount: likes.length, likes },
+    });
+});
+
+export const postLikers = asyncHandler(async (req, res) => {
+    const users = await likersService(req.params.postId, req.user._id, req.params.commentId);
+    res.status(200).json({ success: true, data: users });
 });
 
 export const feedPosts = asyncHandler(async (req, res) => {

@@ -165,6 +165,79 @@ describe('comments', () => {
   });
 });
 
+describe('comment replies and likes', () => {
+  const setup = async () => {
+    const author = await createUser({ name: 'Post Author' });
+    const commenter = await createUser({ name: 'First Commenter' });
+    const replier = await createUser({ name: 'Reply Person' });
+    const post = await createPost(author.agent);
+    const res = await commenter.agent.post(`/api/post/${post._id}/comment`).send({ content: 'Top level' }).expect(201);
+    const top = res.body.data.comments[0];
+    return { author, commenter, replier, post, top };
+  };
+
+  it('threads a reply under its comment, and a reply to a reply under the same top comment', async () => {
+    const { commenter, replier, post, top } = await setup();
+    const r1 = await replier.agent.post(`/api/post/${post._id}/comment`).send({ content: 'A reply', parentId: top._id }).expect(201);
+    const reply = r1.body.data.comments[1];
+    expect(reply.parent).toBe(top._id);
+
+    const r2 = await commenter.agent.post(`/api/post/${post._id}/comment`).send({ content: 'Reply to reply', parentId: reply._id }).expect(201);
+    expect(r2.body.data.comments[2].parent).toBe(top._id);
+  });
+
+  it('404s a reply to a comment that does not exist', async () => {
+    const { replier, post } = await setup();
+    await replier.agent.post(`/api/post/${post._id}/comment`).send({ content: 'x', parentId: '507f1f77bcf86cd799439011' }).expect(404);
+  });
+
+  it('tells the person replied to, and the post author', async () => {
+    const { author, commenter, replier, post, top } = await setup();
+    await replier.agent.post(`/api/post/${post._id}/comment`).send({ content: 'Hi', parentId: top._id }).expect(201);
+    const mine = await commenter.agent.get('/api/notifications').expect(200);
+    expect(mine.body.items.map((n) => n.type)).toContain('reply');
+    const theirs = await author.agent.get('/api/notifications').expect(200);
+    expect(theirs.body.items.filter((n) => n.type === 'comment')).toHaveLength(2);
+  });
+
+  it('toggles a comment like and notifies the commenter once', async () => {
+    const { commenter, replier, post, top } = await setup();
+    const url = `/api/post/${post._id}/comments/${top._id}/like`;
+    const on = await replier.agent.put(url).expect(200);
+    expect(on.body.data).toMatchObject({ liked: true, likeCount: 1 });
+    let n = await commenter.agent.get('/api/notifications').expect(200);
+    expect(n.body.items.filter((x) => x.type === 'comment_like')).toHaveLength(1);
+
+    const off = await replier.agent.put(url).expect(200);
+    expect(off.body.data).toMatchObject({ liked: false, likeCount: 0 });
+    n = await commenter.agent.get('/api/notifications').expect(200);
+    expect(n.body.items.filter((x) => x.type === 'comment_like')).toHaveLength(0);
+  });
+
+  it('lists who liked a post and a comment, newest first, without blocked accounts', async () => {
+    const { author, commenter, replier, post, top } = await setup();
+    await commenter.agent.put(`/api/post/${post._id}/like`).expect(200);
+    await replier.agent.put(`/api/post/${post._id}/like`).expect(200);
+    const res = await author.agent.get(`/api/post/${post._id}/likes`).expect(200);
+    expect(res.body.data.map((u) => u.name)).toEqual(['Reply Person', 'First Commenter']);
+    expect(Object.keys(res.body.data[0]).sort()).toEqual(['_id', 'name', 'pic']);
+
+    await author.agent.put(`/api/user/${replier.id}/block`).expect(200);
+    const after = await author.agent.get(`/api/post/${post._id}/likes`).expect(200);
+    expect(after.body.data.map((u) => u.name)).toEqual(['First Commenter']);
+
+    await author.agent.put(`/api/post/${post._id}/comments/${top._id}/like`).expect(200);
+    const c = await commenter.agent.get(`/api/post/${post._id}/comments/${top._id}/likes`).expect(200);
+    expect(c.body.data.map((u) => u.name)).toEqual(['Post Author']);
+  });
+
+  it('keeps likers of a hidden post hidden', async () => {
+    const { author, replier, post } = await setup();
+    await author.agent.put(`/api/user/${replier.id}/block`).expect(200);
+    await replier.agent.get(`/api/post/${post._id}/likes`).expect(404);
+  });
+});
+
 describe('follow', () => {
   it('is idempotent', async () => {
     const follower = await createUser();

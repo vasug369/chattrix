@@ -40,7 +40,13 @@ export const commentSchema = {
   params: z.object({ postId: objectId }),
   body: z.object({
     content: z.string().trim().min(1, 'Comment cannot be empty').max(1000, 'Comment must be at most 1000 characters'),
+    // Reply to this comment.
+    parentId: objectId.optional(),
   }),
+};
+
+export const commentIdParamSchema = {
+  params: z.object({ postId: objectId, commentId: objectId }),
 };
 
 export const searchPostsSchema = {
