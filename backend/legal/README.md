@@ -21,4 +21,5 @@ new version; sign-ups then record consent to the new one.
 
 - `privacy.md`: draft. Needs the owner's review of the retention and age
   sections, and the grievance officer's verified name and contact.
-- `terms.md`: not written yet. Sign-ups stay closed until it is.
+- `terms.md`: draft, approved by the owner. Publishes together with the
+  Privacy Policy once the grievance officer's details are filled in.
