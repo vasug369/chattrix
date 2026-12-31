@@ -119,6 +119,10 @@ cd backend
 npm test           # integration suite, ~10s
 npm run test:watch
 npm run test:coverage
+npm run legal:check  # are the Terms/Privacy versions backed by published text?
+
+cd ../frontend
+npm test           # component tests (Vitest + Testing Library, jsdom)
 ```
 
 Tests run against a real MongoDB started in-process by `mongodb-memory-server`.
@@ -191,8 +195,30 @@ loudly and predictably instead of pointing at somebody else's account.
 
 ## API
 
-All routes are under `/api`. Everything except `/api/auth/*` and
-`/api/health` requires a session cookie.
+Everything except `/auth/*` and `/api/health` requires a session cookie.
+
+### Versions
+
+| Base path | Version | What it is |
+|---|---|---|
+| `/api/v1/...` | v1 | Every contract existing clients rely on |
+| `/api/...` | v1 | Unversioned alias of v1, kept so live clients never break |
+| `/api/v2/...` | v2 | Phase 2 (launch readiness): v1 plus the routes below |
+
+- Every response carries `API-Version: 1` or `API-Version: 2` (exposed to browsers over CORS).
+- **v2 inherits v1.** Routes declared in `routes/v2/` take precedence; everything else falls through to the shared v1 router. A v2 path that matches nothing is `404` in v2.
+- **One set of services.** Versions differ only in the HTTP contract (paths, request and response shapes). Controllers and services are shared, so no business logic is duplicated per version.
+- **v1 changes are additive only.** A change that would break a v1 client (a new required field, a renamed or removed field, a changed meaning) goes in v2.
+- **Same auth, envelope and errors on both.** One session cookie works on every version; responses keep `{ success, data }` and the shared error handler.
+- **Socket events are not versioned by path.** Event payloads only gain fields. A breaking payload change ships as a new event name, and the old one keeps being emitted until no client listens for it.
+- **Deprecation.** Before a version is retired, its responses gain `Deprecation` and `Sunset` headers, and the frontend moves off it first. Nothing is deprecated today.
+
+The frontend stays on the unversioned path and opts into v2 per call: `api.get('/me/export', V2)` (`src/lib/api.js`).
+
+### v2 only
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/v2/me/export` | Download your own data as JSON: account, follows, blocks, posts, comments and messages you sent. Never other people's messages or comments, never secrets. Free; open to unverified accounts; 5 per hour |
 
 ### Auth
 | Method | Path | Purpose |
@@ -201,6 +227,7 @@ All routes are under `/api`. Everything except `/api/auth/*` and
 | POST | `/auth/login` | Sets httpOnly access + refresh cookies |
 | POST | `/auth/google` | Sign in/up with a Google ID token; same cookies as login |
 | POST | `/auth/logout` | Clears both cookies |
+| GET  | `/legal` | Public: minimum age, published Terms/Privacy versions, whether sign-ups are open |
 | GET  | `/auth/validate` | Session probe |
 | POST | `/auth/refresh` | Rotate tokens |
 | POST | `/auth/send-verify-otp` | (Re)issue an email verification code |
@@ -210,6 +237,27 @@ All routes are under `/api`. Everything except `/api/auth/*` and
 | GET  | `/auth/sessions` | List active devices, flagging the current one |
 | DELETE | `/auth/sessions/:id` | Sign out one device |
 | DELETE | `/auth/sessions` | Sign out every *other* device |
+
+#### Sign-up consent (18+)
+
+New accounts must send `ageConfirmed: true` plus the current `termsVersion`
+and `privacyVersion` (from `GET /legal`). The server stores them on the user
+(`consent`) with timestamps, and includes them in the data export. Google
+sign-in sends the same fields as `consent` the first time it creates an
+account; existing accounts never need them.
+
+The documents themselves live in `backend/legal/` (`terms.md`,
+`privacy.md`, see its README) and are served at `GET /legal/:doc` for the
+Terms and Privacy pages. A document counts as published only if its file
+exists, says `status: published`, has no unfilled `{{PLACEHOLDER}}`, and its
+`version:` equals `TERMS_VERSION` / `PRIVACY_VERSION`. Until both are
+published, registration returns `403` with `details.code:
+REGISTRATION_CLOSED` and the sign-up form shows a closed state; existing
+users sign in as usual. The server logs what's still missing at start-up,
+and `npm run legal:check` fails a deploy whose configured version has no
+matching published document. Missing age confirmation is
+`422` (or `400 CONSENT_REQUIRED` for Google); a stale version is
+`409 CONSENT_OUTDATED`.
 
 #### Google sign-in
 
@@ -249,16 +297,70 @@ and `VITE_GOOGLE_CLIENT_ID` on the frontend to that same value.
 · `GET /post/currentUser` · `GET /post/getUserPosts/:userId` · `GET /post/:id`
 · `PUT /post/update/:id` · `PUT /post/:postId/like` · `POST /post/:postId/comment`
 · `DELETE /post/:id`
+· `PUT /post/:postId/comments/:commentId/like` · `GET /post/:postId/likes`
+· `GET /post/:postId/comments/:commentId/likes`
 
-Edit and delete require ownership. All list endpoints are paginated
-(`?page=&limit=`, limit capped at 50).
+`POST /post/:postId/comment` takes `{ content, parentId? }`. `parentId` makes
+it a reply; threads are one level deep, so replying to a reply joins the same
+thread. The `likes` lists return `{ _id, name, pic }` and leave out blocked
+accounts and accounts pending deletion.
+
+Edit requires ownership; delete requires ownership or moderating the post's
+community. `title` is optional. `community` (optional, on create) posts inside
+a community the author has joined. All list endpoints are paginated
+(`?page=&limit=`, limit capped at 50), and none of them return posts from
+private communities the viewer isn't in.
+
+### Communities
+`GET /communities?q=` · `GET /communities/mine` · `POST /communities`
+· `GET /communities/:slug` · `PATCH /communities/:slug` · `DELETE /communities/:slug`
+· `GET /communities/:slug/posts` · `POST /communities/:slug/join` · `POST /communities/:slug/leave`
+· `GET /communities/:slug/members` · `DELETE /communities/:slug/members/:userId`
+· `PATCH /communities/:slug/members/:userId/role` · `GET /communities/:slug/requests`
+· `POST /communities/:slug/requests/:userId` (`{ approve }`)
+
+| | Public | Private |
+|---|---|---|
+| Found in search, name and description | Everyone | Everyone |
+| Posts and member list | Everyone signed in | Members only (a post by id is `404`) |
+| Joining | Instant, or approval if the owner chose it | Always approval |
+
+Roles: **owner** (one; settings, roles, delete, hand over), **moderator**
+(approve requests, remove members and posts), **member** (read, post). Only
+members post. Members' feeds include posts from communities they've joined.
+Creating a community needs a verified email.
 
 ### Users
-`GET /user/me` · `PATCH /user/me` · `DELETE /user/me` · `GET /user/getAllUsers`
+`GET /user/me` · `PATCH /user/me` · `DELETE /user/me` · `POST /user/me/deletion/code`
+· `POST /user/me/deletion/cancel` · `GET /user/getAllUsers`
 · `GET /user/search?q=` · `GET /user/:id` · `GET /user/is-following/:id`
 · `PUT /user/:id/follow` · `PUT /user/:id/unfollow`
 · `POST /user/me/avatar` · `DELETE /user/me/avatar`
 · `PUT /user/:id/block` · `PUT /user/:id/unblock` · `GET /user/me/blocked`
+
+People search (`/user/search`) matches **display names only**, never email
+addresses. User objects returned about other people carry `followerCount`,
+`followingCount` and `isFollowing`, never follower or following lists or
+email addresses.
+
+#### Account deletion
+
+`DELETE /user/me` needs re-authentication: `{ password }`, or for accounts
+that sign in with Google only, `{ code }` from `POST /user/me/deletion/code`
+(emailed). A wrong credential is `403` (not `401`, which the client treats as
+signed out). `GET /user/me` reports which method applies (`deletionMethod`).
+
+1. **Immediately:** every session is revoked and the account is hidden like a
+   block from everyone (search, feeds, profiles, messages, communities).
+2. **30-day grace period:** signing in only allows `GET /user/me`,
+   `POST /user/me/deletion/cancel`, the v2 data export and sign-out; anything
+   else is `403 ACCOUNT_PENDING_DELETION`.
+3. **Erasure:** an hourly job (`purgeDueAccounts`) permanently deletes the
+   account, avatar and post images, posts, comments, likes, follows, blocks,
+   messages, conversations, notifications, sessions, reports they filed and
+   community memberships. Communities they owned pass to the longest-serving
+   moderator, else member, or are deleted if empty. Reports *about* them and
+   moderators' audit records are kept.
 
 #### Blocking
 
@@ -301,6 +403,8 @@ afterwards.
 
 ### Messages & Notifications
 `GET /messages/users` · `GET /messages/:id` · `POST /messages/send/:id`
+
+`POST /messages/send/:id` takes `{ message, replyToPostId? }`. `replyToPostId` (optional) must be one of the recipient's posts; the message then carries `replyTo: { post, title }` ("Reply privately" from a post). Unknown body fields are rejected.
 
 `GET /notifications` · `GET /notifications/unread-count`
 · `PATCH /notifications/:id/read` · `PATCH /notifications/read-all`

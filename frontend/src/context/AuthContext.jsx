@@ -98,8 +98,9 @@ export function AuthProvider({ children }) {
    * the user proved who they were.
    */
   const loginWithGoogle = useCallback(
-    async (credential) => {
-      await api.post('/auth/google', { credential });
+    // `consent` is only needed when Google sign-in creates a new account.
+    async (credential, consent) => {
+      await api.post('/auth/google', consent ? { credential, consent } : { credential });
       return loadUser();
     },
     [loadUser]

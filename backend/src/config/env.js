@@ -77,6 +77,12 @@ const envSchema = z.object({
   // frontend bundle. It is not a secret, but it is still load-bearing: it is
   // the `audience` every incoming Google ID token is checked against, which is
   // what stops a token minted for some other site being replayed at ours.
+  // Published versions of the legal documents (e.g. 2026-12-20). Unset means
+  // the document isn't published yet, and while either is unpublished new
+  // sign-ups stay closed. Existing accounts are unaffected.
+  TERMS_VERSION: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().max(40).optional()),
+  PRIVACY_VERSION: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().max(40).optional()),
+
   GOOGLE_CLIENT_ID: z.string().optional(),
 
   // Public address of the frontend, used for links inside emails. Deliberately

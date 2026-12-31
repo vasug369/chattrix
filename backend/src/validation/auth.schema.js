@@ -1,12 +1,24 @@
 import { z } from 'zod';
 import { email, idParam, name, otpCode, password } from './common.js';
 
+/**
+ * Consent given at sign-up. The versions must match the documents currently
+ * published (checked in the service), so nobody agrees to a stale or missing
+ * text.
+ */
+const consentFields = {
+  ageConfirmed: z.literal(true, { error: 'You must be 18 or older to join' }),
+  termsVersion: z.string().trim().min(1, 'Accept the Terms of Service').max(40),
+  privacyVersion: z.string().trim().min(1, 'Accept the Privacy Policy').max(40),
+};
+
 export const registerSchema = {
   body: z.object({
     name,
     email,
     password,
     pic: z.string().url('Profile picture must be a valid URL').optional(),
+    ...consentFields,
   }),
 };
 
@@ -62,5 +74,7 @@ export const googleSignInSchema = {
       .min(20, 'Missing Google credential')
       .max(4096, 'Google credential is implausibly large')
       .regex(/^[\w-]+\.[\w-]+\.[\w-]+$/, 'Malformed Google credential'),
+    // Needed only when this sign-in would create a new account.
+    consent: z.object(consentFields).optional(),
   }),
 };

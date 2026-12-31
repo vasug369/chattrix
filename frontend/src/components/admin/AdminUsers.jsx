@@ -83,7 +83,7 @@ export default function AdminUsers() {
         <Skeleton style={{ height: 240 }} />
       ) : !data.items.length ? (
         <GlassCard>
-          <EmptyState icon="👥" title="No accounts found" />
+          <EmptyState icon="user" title="No accounts found" />
         </GlassCard>
       ) : (
         <GlassCard className="p-2">

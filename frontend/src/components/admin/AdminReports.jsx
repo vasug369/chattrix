@@ -43,7 +43,7 @@ export default function AdminReports() {
         </p>
       </header>
 
-      <div role="tablist" aria-label="Report status" className="mb-4 inline-flex gap-1 rounded-xl p-1" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--glass-border)' }}>
+      <div role="tablist" aria-label="Report status" className="mb-4 inline-flex gap-1 rounded-xl p-1" style={{ background: 'var(--surface-sunken)', border: '1px solid var(--glass-border)' }}>
         {STATUSES.map(([value, label]) => (
           <button
             key={value}
@@ -56,7 +56,7 @@ export default function AdminReports() {
             }}
             className="cursor-pointer rounded-lg px-3.5 py-1.5 text-sm transition-colors"
             style={{
-              background: status === value ? 'rgba(139,92,246,0.18)' : 'transparent',
+              background: status === value ? 'var(--accent-soft)' : 'transparent',
               color: status === value ? 'var(--text)' : 'var(--text-dim)',
               fontWeight: status === value ? 600 : 400,
             }}
@@ -76,7 +76,7 @@ export default function AdminReports() {
         </div>
       ) : !data.items.length ? (
         <GlassCard>
-          <EmptyState icon="🛡️" title={status === 'open' ? 'Nothing to review' : 'No reports here'}>
+          <EmptyState icon="shield" title={status === 'open' ? 'Nothing to review' : 'No reports here'}>
             {status === 'open' ? 'New reports appear here as soon as they are filed.' : 'Closed reports are listed here.'}
           </EmptyState>
         </GlassCard>
@@ -106,7 +106,7 @@ export default function AdminReports() {
                       <span className="text-sm">{r.targetUser.name}</span>
                     </div>
                   )}
-                  <span className="text-sm font-semibold" style={{ color: '#c4b5fd' }}>Review →</span>
+                  <span className="text-sm font-semibold" style={{ color: 'var(--accent-fg)' }}>Review →</span>
                 </GlassCard>
               </Link>
             </li>

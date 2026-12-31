@@ -10,18 +10,30 @@ import { badRequest, notFound } from "../utils/AppError.js";
 /** Ids hidden from `userId`: people they blocked plus people who blocked them. */
 export const hiddenUserIds = async (userId) => {
     if (!userId) return [];
-    const [me, blockers] = await Promise.all([
+    const [me, blockers, leaving] = await Promise.all([
         User.findById(userId).select("+blocked").lean(),
         User.find({ blocked: userId }).select("_id").lean(),
+        // Accounts in their deletion grace period are hidden from everyone,
+        // through every path that already respects blocks.
+        User.find({ deletionScheduledFor: { $ne: null }, _id: { $ne: userId } }).select("_id").lean(),
     ]);
-    return [...(me?.blocked ?? []), ...blockers.map((u) => u._id)];
+    return [...(me?.blocked ?? []), ...blockers.map((u) => u._id), ...leaving.map((u) => u._id)];
 };
 
-/** True when either user has blocked the other. */
+/**
+ * True when either user has blocked the other, or the other account is in its
+ * deletion grace period (which hides it exactly like a block would).
+ */
 export const isBlockedBetween = async (a, b) => {
     if (!a || !b) return false;
     return Boolean(
-        await User.exists({ $or: [{ _id: a, blocked: b }, { _id: b, blocked: a }] })
+        await User.exists({
+            $or: [
+                { _id: a, blocked: b },
+                { _id: b, blocked: a },
+                { _id: b, deletionScheduledFor: { $ne: null } },
+            ],
+        })
     );
 };
 

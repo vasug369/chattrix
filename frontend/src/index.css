@@ -23,87 +23,88 @@
    ------------------------------------------------------------
    Glassmorphism built from three stacked layers:
 
-     1. Canvas  — a deep, slightly violet base colour
-     2. Aurora  — large, soft, slow-drifting colour blobs
-     3. Glass   — frosted panels that refract the aurora behind them
+     1. Canvas  — a cool off-white base
+     2. Aurora  — large, soft, slow-drifting pastel blobs
+     3. Glass   — white frosted panels over the aurora
 
    Glass only reads as glass when there is something colourful and
    uneven behind it. That is why the aurora layer exists, and why
    panels use translucent gradient fills rather than flat greys.
    ============================================================ */
 
+/* Light Aurora Glass. Values come from the "Aurora Glass" variable
+   collection in the Figma file (light mode), so code and design share names. */
 :root {
   /* ---- Canvas ---- */
-  --canvas: #070511;
-  --canvas-2: #0d0a20;
+  --canvas: #f8fafc;
+  --canvas-2: #eef2f7;
 
-  /* ---- Aurora blob colours ---- */
-  --aurora-violet: #7c3aed;
-  --aurora-blue: #3b82f6;
-  --aurora-cyan: #06b6d4;
-  --aurora-fuchsia: #d946ef;
+  /* ---- Aurora blob colours: pastel fields the white glass sits over ---- */
+  --aurora-violet: #ddd6fe;
+  --aurora-blue: #bfdbfe;
+  --aurora-cyan: #a5f3fc;
+  --aurora-fuchsia: #f5d0fe;
 
   /* ---- Glass ----
-     Two fills: a top highlight and a body tint. The gradient between
-     them is what reads as a curved, lit surface instead of a flat
-     translucent rectangle. */
-  --glass-fill-top: rgba(255, 255, 255, 0.11);
-  --glass-fill-bottom: rgba(255, 255, 255, 0.04);
-  /* Used by .glass-panel for dropdowns and sidebars, which sit directly over
-     body text rather than over the aurora.
-     This has to be near-opaque. Blur does not hide high-contrast white text:
-     at 0.55 the feed was plainly readable through the notification panel, and
-     even at 0.88 the residual 12% was legible. The panel still reads as glass
-     via its blur, border and specular edge. */
-  --glass-fill-solid: rgba(14, 11, 32, 0.97);
+     On a light canvas glass is mostly white. The top-to-bottom fill change
+     is small but keeps the "lit pane" read from the dark system. */
+  --glass-fill-top: rgba(255, 255, 255, 0.92);
+  --glass-fill-bottom: rgba(255, 255, 255, 0.8);
+  /* Dropdowns and sidebars sit over body text, so they stay opaque. */
+  --glass-fill-solid: rgba(255, 255, 255, 0.98);
 
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-border-strong: rgba(255, 255, 255, 0.22);
+  --glass-border: #e2e8f0;
+  --glass-border-strong: #cbd5e1;
+  --glass-specular: rgba(255, 255, 255, 1);
 
-  /* Specular edge: a bright inset line along the top of a panel,
-     imitating light catching a bevelled glass edge. */
-  --glass-specular: rgba(255, 255, 255, 0.35);
-
-  /* Halved from 20/40px. Past roughly 12px the visual difference is
-     marginal, but the cost is not: backdrop-filter forces the compositor to
-     re-sample everything behind each panel on every frame, and the app stacks
-     several. On a mid-range phone that showed up as dropped frames while
-     scrolling the feed — which reads as a cheap app far more than any colour
-     choice does. */
+  /* Backdrop blur is the main scroll cost on mid-range phones; keep it small. */
   --glass-blur: 12px;
   --glass-blur-strong: 24px;
 
-  /* ---- Accents ---- */
-  --accent: #8b5cf6;
-  --accent-2: #3b82f6;
-  --accent-gradient: linear-gradient(135deg, #8b5cf6 0%, #6366f1 50%, #3b82f6 100%);
-  --accent-gradient-warm: linear-gradient(135deg, #d946ef 0%, #8b5cf6 100%);
-  --accent-glow: rgba(139, 92, 246, 0.45);
+  /* ---- Surfaces inside cards ---- */
+  --surface-hover: #f1f5f9;
+  --surface-sunken: #f1f5f9;
+  --scrim: rgba(15, 23, 42, 0.45);
 
-  /* ---- Text ----
-     Three steps, each a deliberate rung: primary, secondary, tertiary.
+  /* ---- Accents ----
+     Indigo marks action and selection only. The gradient is reserved for the
+     primary button, the avatar fallback and the logo. Its stops are one step
+     deeper than Figma's #8b5cf6 -> #3b82f6 so white button text clears
+     WCAG AA (4.5:1) along the whole gradient. */
+  --accent: #4f46e5;
+  --accent-strong: #4338ca;
+  --accent-2: #2563eb;
+  --accent-soft: #eef2ff;
+  --accent-fg: #4338ca;
+  --accent-gradient: linear-gradient(135deg, #7c3aed 0%, #4f46e5 55%, #2563eb 100%);
+  --accent-gradient-warm: linear-gradient(135deg, #c026d3 0%, #7c3aed 100%);
+  --accent-glow: rgba(79, 70, 229, 0.18);
 
-     --text-muted was #6b7a99, which measures about 4.3:1 against the panel
-     background — under the 4.5:1 AA floor. It carries "Online/Offline",
-     timestamps, form hints and every .gl-label, i.e. most of the small text in
-     the app, so the whole interface sat just below legible. #94a3b8 clears AA
-     comfortably at ~7:1 and still reads as clearly secondary. */
-  --text: #f8fafc;
-  --text-dim: #c7d2e4;
-  --text-muted: #94a3b8;
+  /* ---- Text: three rungs. Muted clears 4.5:1 on white and on the canvas. ---- */
+  --text: #0f172a;
+  --text-dim: #334155;
+  /* #5b6678 not slate-500: 4.5:1+ on the sunken and indigo-tint surfaces too. */
+  --text-muted: #5b6678;
+  --text-on-accent: #ffffff;
 
-  /* ---- Status ---- */
-  --danger: #f43f5e;
-  --success: #10b981;
-  --warning: #f59e0b;
+  /* ---- Status: a strong colour for icons and borders, a soft fill, and a
+     dark foreground that stays readable on that fill. ---- */
+  --danger: #e11d48;
+  --danger-soft: #ffe4e6;
+  --danger-fg: #be123c;
+  --success: #059669;
+  --success-soft: #d1fae5;
+  --success-fg: #047857;
+  --warning: #d97706;
+  --warning-soft: #fef3c7;
+  --warning-fg: #b45309;
 
-  /* ---- Shadows ---- */
-  --shadow-glass: 0 8px 32px rgba(0, 0, 0, 0.4);
-  --shadow-lifted: 0 20px 60px rgba(0, 0, 0, 0.55);
+  /* ---- Shadows (Figma effects Glass/Card and Glass/Panel) ---- */
+  --shadow-glass: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px -4px rgba(15, 23, 42, 0.06);
+  --shadow-lifted: 0 16px 40px -8px rgba(15, 23, 42, 0.12);
 
   /* ---- Motion ---- */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* 1.6 is prose leading. Applied to an interface it pushes every label away
@@ -124,7 +125,7 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 *,
@@ -186,8 +187,7 @@ body {
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 80% 60% at 50% -10%, #1a1040 0%, transparent 60%),
-    linear-gradient(180deg, var(--canvas) 0%, var(--canvas-2) 50%, var(--canvas) 100%);
+    linear-gradient(180deg, var(--canvas) 0%, var(--canvas) 60%, var(--canvas-2) 100%);
 }
 
 .aurora__blob {
@@ -196,7 +196,7 @@ body {
   /* The heavy blur is the whole point: it turns a hard circle into a
      diffuse field of colour for the glass above to refract. */
   filter: blur(80px);
-  opacity: 0.5;
+  opacity: 0.7;
   will-change: transform;
 }
 
@@ -230,7 +230,7 @@ body {
   top: 35%;
   right: 18%;
   background: radial-gradient(circle, var(--aurora-fuchsia) 0%, transparent 70%);
-  opacity: 0.3;
+  opacity: 0.55;
   animation: drift-3 26s var(--ease-out) infinite alternate;
 }
 
@@ -242,7 +242,7 @@ body {
   bottom: 18%;
   left: 12%;
   background: radial-gradient(circle, var(--aurora-cyan) 0%, transparent 70%);
-  opacity: 0.25;
+  opacity: 0.5;
   animation: drift-4 34s var(--ease-out) infinite alternate;
 }
 
@@ -268,7 +268,7 @@ body {
 .aurora__noise {
   position: absolute;
   inset: -50%;
-  opacity: 0.035;
+  opacity: 0.02;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -385,8 +385,8 @@ body {
 .glass-ring {
   box-shadow:
     var(--shadow-glass),
-    0 0 0 1px rgba(139, 92, 246, 0.4),
-    0 0 30px -8px var(--accent-glow);
+    0 0 0 1px var(--accent),
+    0 4px 14px var(--accent-glow);
 }
 
 /* ============================================================
@@ -395,33 +395,40 @@ body {
 
 .gl-input {
   width: 100%;
-  background: rgba(255, 255, 255, 0.06);
+  background: #ffffff;
   border: 1px solid var(--glass-border);
   border-radius: 12px;
   padding: 0.75rem 1rem;
   color: var(--text);
   font: inherit;
-  font-size: 0.9rem;
+  /* 16px stops iOS Safari zooming the page when a field gets focus. */
+  font-size: 1rem;
   outline: none;
-  transition: all 0.3s var(--ease-out);
+  transition:
+    border-color 0.15s var(--ease-out),
+    box-shadow 0.15s var(--ease-out);
 }
 .gl-input::placeholder {
   color: var(--text-muted);
 }
-.gl-input:focus {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(139, 92, 246, 0.6);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15), 0 0 24px -6px var(--accent-glow);
+.gl-input:hover:not(:disabled):not(:focus) {
+  border-color: var(--glass-border-strong);
 }
+.gl-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+/* The border and halo already mark focus; skip the global outline here. */
+.gl-input:focus-visible { outline: none; }
 .gl-input:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 .gl-input[aria-invalid="true"] {
-  border-color: rgba(244, 63, 94, 0.65);
+  border-color: var(--danger);
 }
 .gl-input[aria-invalid="true"]:focus {
-  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.15);
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.15);
 }
 
 .gl-btn {
@@ -435,7 +442,8 @@ body {
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #fff;
+  line-height: 1.2;
+  color: var(--text-on-accent);
   cursor: pointer;
   /* The class is used on <a> as well as <button> (the drawer's "View full
      profile"), where the browser would otherwise underline it. */
@@ -450,7 +458,7 @@ body {
 .gl-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   background-position: 100% 50%;
-  box-shadow: 0 6px 18px -8px var(--accent-glow);
+  box-shadow: 0 4px 14px var(--accent-glow);
 }
 .gl-btn:active:not(:disabled) {
   transform: translateY(0);
@@ -461,19 +469,35 @@ body {
 }
 
 .gl-btn--ghost {
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   border: 1px solid var(--glass-border);
-  color: var(--text-dim);
+  color: var(--text);
 }
 .gl-btn--ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-hover);
   border-color: var(--glass-border-strong);
   color: var(--text);
   box-shadow: none;
 }
 
 .gl-btn--danger {
-  background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+}
+.gl-btn--danger:hover:not(:disabled) {
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.2);
+}
+
+/* Quiet text-style action for low-emphasis controls inside cards. */
+.gl-btn--text {
+  background: transparent;
+  color: var(--text-dim);
+  padding-inline: 0.6rem;
+}
+.gl-btn--text:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+  transform: none;
+  box-shadow: none;
 }
 
 .gl-btn--sm {
@@ -485,7 +509,7 @@ body {
 /* Focus ring for keyboard users only — a visible ring on every mouse
    click is noise, but removing it entirely strands keyboard users. */
 :where(a, button, input, textarea, select, [tabindex]):focus-visible {
-  outline: 2px solid rgba(139, 92, 246, 0.8);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -550,7 +574,7 @@ body {
   .drawer-scrim {
     /* Barely-there tint. Enough to signal the panel has focus, not enough
        to hide the conversation the user is checking against. */
-    background: rgba(4, 2, 12, 0.35);
+    background: rgba(15, 23, 42, 0.18);
   }
 
   .drawer-panel {
@@ -585,15 +609,19 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(139, 92, 246, 0.35);
+  background: #cbd5e1;
   border-radius: 99px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 92, 246, 0.6);
+  background: #94a3b8;
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(139, 92, 246, 0.35) transparent;
+  scrollbar-color: #cbd5e1 transparent;
+}
+::selection {
+  background: #c7d2fe;
+  color: var(--text);
 }
 
 /* ============================================================
@@ -655,9 +683,9 @@ body {
 .gl-skeleton {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 25%,
-    rgba(255, 255, 255, 0.09) 50%,
-    rgba(255, 255, 255, 0.04) 75%
+    #eef2f7 25%,
+    #e2e8f0 50%,
+    #eef2f7 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
@@ -667,8 +695,8 @@ body {
 .gl-spinner {
   width: 1rem;
   height: 1rem;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #fff;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
@@ -707,8 +735,211 @@ body {
   .glass,
   .glass-strong,
   .glass-panel {
-    background-color: rgba(17, 14, 38, 0.92);
+    background-color: #ffffff;
   }
 }
 
+
+/* ============================================================
+   8. PHASE 2 COMPONENTS
+   ============================================================ */
+
+/* Pills: small status tags. Tones pair a soft fill with a dark foreground
+   so the text clears AA on its own background. */
+.gl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: var(--surface-sunken);
+  color: var(--text-dim);
+}
+.gl-pill--accent  { background: var(--accent-soft);  color: var(--accent-fg); }
+.gl-pill--success { background: var(--success-soft); color: var(--success-fg); }
+.gl-pill--danger  { background: var(--danger-soft);  color: var(--danger-fg); }
+.gl-pill--warning { background: var(--warning-soft); color: var(--warning-fg); }
+
+/* Switch: a real checkbox underneath (role="switch"), so keyboard, labels
+   and screen readers work without script. */
+.gl-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 26px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background-color 0.18s var(--ease-out);
+}
+.gl-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+  transition: transform 0.18s var(--ease-out);
+}
+.gl-switch:checked { background: var(--accent); }
+.gl-switch:checked::after { transform: translateX(18px); }
+.gl-switch:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* Segmented control: a radio group drawn as one bordered strip. */
+.gl-segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: #fff;
+}
+.gl-segmented label {
+  position: relative;
+  text-align: center;
+  border-radius: 9px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+.gl-segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.gl-segmented label:hover { background: var(--surface-hover); }
+.gl-segmented label:has(input:checked) {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+.gl-segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.gl-segmented[aria-disabled="true"] { opacity: 0.55; }
+@media (max-width: 480px) {
+  .gl-segmented { width: 100%; }
+  .gl-segmented label { padding-inline: 0.4rem; }
+}
+.gl-segmented[aria-disabled="true"] label { cursor: not-allowed; }
+
+/* Checkbox in the brand colour with a comfortable hit area. */
+.gl-check {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Inline text link inside running copy. */
+.gl-link {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.gl-link:hover { text-decoration-color: currentColor; }
+
+/* Row inside a settings card: text on the left, control on the right,
+   stacking under 480px so long labels never squeeze the control. */
+.gl-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+/* Mobile bottom tab bar (Figma M1). Sits above the iOS home indicator. */
+.tabbar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid var(--glass-border);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+.tabbar a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.tabbar a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.tabbar a { white-space: nowrap; letter-spacing: -0.01em; }
+
+/*
+ * Phones: small buttons and icon buttons get a 44px touch target (WCAG 2.5.5
+ * / Apple HIG). Desktop keeps the compact sizes.
+ */
+@media (max-width: 767px) {
+  .gl-btn, .gl-btn--sm { min-height: 44px; }
+  .touch-target { min-width: 44px; min-height: 44px; }
+}
+.tabbar a:active { background: var(--surface-hover); }
+
+/* Long-form legal copy. */
+.legal h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  margin-top: 2.25rem;
+  margin-bottom: 0.6rem;
+  scroll-margin-top: 6rem;
+}
+.legal p, .legal li {
+  color: var(--text-dim);
+  line-height: 1.65;
+  max-width: 68ch;
+}
+.legal p + p { margin-top: 0.75rem; }
+.legal ul { margin-top: 0.5rem; padding-left: 1.25rem; list-style: disc; }
+
 } /* end @layer components */
+
+/*
+ * Search boxes draw their own clear (x) button, so hide the browser's built-in
+ * one; otherwise Chrome and Safari show two.
+ */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* An unpublished detail inside a legal document (e.g. a contact still to be named). */
+.legal-pending {
+  background: var(--warning-soft, #fef3c7);
+  color: var(--warning-fg, #92400e);
+  border-radius: 4px;
+  padding: 0 4px;
+}

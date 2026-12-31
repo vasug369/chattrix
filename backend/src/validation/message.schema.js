@@ -9,7 +9,9 @@ export const sendMessageSchema = {
       .trim()
       .min(1, 'Message cannot be empty')
       .max(2000, 'Message must be at most 2000 characters'),
-  }),
+    // Optional and additive, so existing v1 clients are unaffected.
+    replyToPostId: objectId.optional(),
+  }).strict(),
 };
 
 export const getMessagesSchema = {

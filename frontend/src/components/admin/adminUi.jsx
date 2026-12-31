@@ -1,13 +1,14 @@
 import { NavLink } from 'react-router-dom';
+import Icon from '../ui/Icon';
 
 /** Small coloured tag, matching the Pill component in Figma. */
 export function Tag({ tone = 'neutral', children }) {
   const tones = {
-    neutral: ['rgba(255,255,255,0.10)', 'var(--text-dim)'],
-    accent: ['rgba(139,92,246,0.18)', '#c4b5fd'],
-    danger: ['rgba(244,63,94,0.14)', '#fda4af'],
-    warning: ['rgba(245,158,11,0.14)', '#fcd34d'],
-    success: ['rgba(16,185,129,0.14)', '#6ee7b7'],
+    neutral: ['var(--surface-hover)', 'var(--text-dim)'],
+    accent: ['var(--accent-soft)', 'var(--accent-fg)'],
+    danger: ['var(--danger-soft)', 'var(--danger-fg)'],
+    warning: ['var(--warning-soft)', 'var(--warning-fg)'],
+    success: ['var(--success-soft)', 'var(--success-fg)'],
   };
   const [bg, fg] = tones[tone] ?? tones.neutral;
   return (
@@ -21,9 +22,9 @@ export function Tag({ tone = 'neutral', children }) {
 }
 
 const LINKS = [
-  { to: '/admin', label: 'Reports', icon: '🚩', end: true },
-  { to: '/admin/users', label: 'Users', icon: '👥' },
-  { to: '/admin/audit', label: 'Audit log', icon: '🧾' },
+  { to: '/admin', label: 'Reports', icon: 'flag', end: true },
+  { to: '/admin/users', label: 'Users', icon: 'user' },
+  { to: '/admin/audit', label: 'Audit log', icon: 'info' },
 ];
 
 /**
@@ -44,15 +45,15 @@ export function AdminLayout({ children }) {
             end={l.end}
             className={({ isActive }) =>
               `flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
-                isActive ? 'font-semibold' : 'hover:bg-white/5'
+                isActive ? 'font-semibold' : 'hover:bg-[var(--surface-hover)]'
               }`
             }
             style={({ isActive }) => ({
-              background: isActive ? 'rgba(139,92,246,0.18)' : undefined,
+              background: isActive ? 'var(--accent-soft)' : undefined,
               color: isActive ? 'var(--text)' : 'var(--text-dim)',
             })}
           >
-            <span aria-hidden="true">{l.icon}</span>
+            <Icon name={l.icon} size={17} />
             {l.label}
           </NavLink>
         ))}

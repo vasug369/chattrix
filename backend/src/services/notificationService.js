@@ -24,7 +24,7 @@ export const notify = async ({ recipient, actor, type, post = null, preview = ''
         // For like/follow the unique partial index collapses repeats, so an
         // upsert refreshes the existing row (and re-flags it unread) instead of
         // stacking duplicates every time someone toggles a like.
-        const isCollapsible = type === 'like' || type === 'follow';
+        const isCollapsible = type === 'like' || type === 'follow' || type === 'comment_like';
 
         let doc;
         if (isCollapsible) {

@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "seed": "node scripts/seed.js",
-    "set-role": "node scripts/set-role.js"
+    "set-role": "node scripts/set-role.js",
+    "legal:check": "node scripts/legal-check.js"
   },
   "keywords": [],
   "author": "",

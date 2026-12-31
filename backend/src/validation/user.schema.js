@@ -36,9 +36,21 @@ export const updateProfileSchema = {
     }),
 };
 
+/** Re-authentication for account deletion: a password, or an emailed code. */
+export const deleteAccountSchema = {
+  body: z
+    .object({
+      password: z.string().min(1).max(200).optional(),
+      code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code').optional(),
+    })
+    .strict(),
+};
+
 export const searchUsersSchema = {
   query: paginationQuery.extend({
-    q: z.string().trim().min(1, 'Search query is required').max(100, 'Search query is too long'),
+    // Two letters minimum: one letter matches nearly everyone, which made the
+    // directory easy to page through in full.
+    q: z.string().trim().min(2, 'Type at least 2 letters').max(100, 'Search query is too long'),
   }),
 };
 

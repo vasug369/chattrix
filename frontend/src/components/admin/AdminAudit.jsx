@@ -47,7 +47,7 @@ export default function AdminAudit() {
         <Skeleton style={{ height: 240 }} />
       ) : !data.items.length ? (
         <GlassCard>
-          <EmptyState icon="🧾" title="No actions yet">Moderation actions appear here as they happen.</EmptyState>
+          <EmptyState icon="info" title="No actions yet">Moderation actions appear here as they happen.</EmptyState>
         </GlassCard>
       ) : (
         <GlassCard className="p-2">

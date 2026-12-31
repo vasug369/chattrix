@@ -37,7 +37,7 @@ export default function SuspendForm({ user, onDone, onCancel }) {
     <form
       onSubmit={submit}
       className="flex flex-col gap-3 rounded-xl p-4 animate-fade-in"
-      style={{ background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.35)' }}
+      style={{ background: 'var(--danger-soft)', border: '1px solid #fecdd3' }}
     >
       <p className="font-semibold">Suspend {user.name}</p>
       <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
@@ -52,8 +52,8 @@ export default function SuspendForm({ user, onDone, onCancel }) {
               key={label}
               className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm"
               style={{
-                background: on ? 'rgba(139,92,246,0.18)' : 'rgba(255,255,255,0.05)',
-                border: `1px solid ${on ? 'rgba(139,92,246,0.6)' : 'var(--glass-border)'}`,
+                background: on ? 'var(--accent-soft)' : 'var(--surface-sunken)',
+                border: `1px solid ${on ? 'var(--accent)' : 'var(--glass-border)'}`,
               }}
             >
               <input type="radio" name="suspend-days" checked={on} onChange={() => setDays(value)} style={{ accentColor: 'var(--accent)' }} />

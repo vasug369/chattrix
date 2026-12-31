@@ -24,14 +24,33 @@ const commentSchema = new mongoose.Schema({
         type: String,
         trim: true,
     },
+    /** Set on a reply: the top-level comment it answers. One level deep. */
+    parent: {
+        type: mongoose.Schema.Types.ObjectId,
+        default: null,
+    },
+    likes: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        },
+    ],
 });
 
 const postSchema = new mongoose.Schema({
+    // Optional: most posts are a thought or a photo, not an article.
     title: {
         type: String,
-        required: true,
         trim: true,
         maxlength: 120,
+        default: "",
+    },
+    // Set when the post was made inside a community; null for a personal post.
+    community: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Community",
+        default: null,
+        index: true,
     },
     content: {
         type: String,

@@ -4,16 +4,10 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 
 import env, { normalizeOrigin } from './config/env.js';
-import authRouter from './routes/authRoutes.js';
-import postRouter from './routes/postRoutes.js';
-import userRouter from './routes/userRoutes.js';
-import profileRouter from './routes/profileRoutes.js';
-import messageRouter from './routes/messageRoutes.js';
-import notificationRouter from './routes/notificationRoutes.js';
-import reportRouter from './routes/reportRoutes.js';
-import adminRouter from './routes/adminRoutes.js';
+import v1 from './routes/v1/index.js';
+import v2 from './routes/v2/index.js';
+import { apiVersion } from './middlewares/apiVersion.js';
 
-import { authMiddleware } from './middlewares/authMiddleware.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { apiLimiter } from './middlewares/rateLimiters.js';
 import { originCheck } from './middlewares/originCheck.js';
@@ -44,6 +38,8 @@ app.use(
             return callback(null, env.corsOrigins.includes(normalizeOrigin(origin)));
         },
         credentials: true,
+        // Lets browser code read which API version answered (see apiVersion.js).
+        exposedHeaders: ['API-Version'],
     })
 );
 
@@ -54,20 +50,12 @@ app.get('/api/health', (req, res) => {
     res.status(200).json({ success: true, status: 'ok', uptime: process.uptime() });
 });
 
-// Public
-app.use('/api/auth', authRouter);
-
-// Everything below requires a session.
-const protectedRoutes = express.Router();
-protectedRoutes.use('/post', postRouter);
-protectedRoutes.use('/user', userRouter);
-protectedRoutes.use('/myProfile', profileRouter);
-protectedRoutes.use('/messages', messageRouter);
-protectedRoutes.use('/notifications', notificationRouter);
-protectedRoutes.use('/reports', reportRouter);
-protectedRoutes.use('/admin', adminRouter);
-
-app.use('/api', authMiddleware, protectedRoutes);
+// Versioned API. v2 is v1 plus Phase 2 routes; both share one set of services.
+// The unversioned /api stays an alias of v1 for the live frontend and any
+// existing integrations, so introducing versions breaks no client.
+app.use('/api/v2', apiVersion('2'), v2, notFoundHandler);
+app.use('/api/v1', apiVersion('1'), v1, notFoundHandler);
+app.use('/api', apiVersion('1'), v1);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

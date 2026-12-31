@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import api, { errorMessage } from '../lib/api';
 import { useSocket } from '../context/SocketContext';
 import { Avatar, Banner, EmptyState, Skeleton } from './ui/Glass';
+import Icon from './ui/Icon';
 
-const ICONS = { like: '❤️', comment: '💬', follow: '👤', message: '✉️' };
+const ICONS = { like: 'heart', comment: 'comment', follow: 'user', message: 'mail', reply: 'reply', comment_like: 'heart' };
 
 const VERBS = {
   like: 'liked your post',
   comment: 'commented on your post',
+  reply: 'replied to your comment',
+  comment_like: 'liked your comment',
   follow: 'started following you',
   message: 'sent you a message',
 };
@@ -132,13 +135,14 @@ export default function NotificationBell() {
         }
         aria-expanded={open}
         aria-haspopup="true"
-        className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl transition-all duration-300"
+        className="touch-target relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl transition-all duration-300"
         style={{
-          background: 'rgba(255,255,255,0.06)',
+          background: '#ffffff',
           border: '1px solid var(--glass-border)',
+          color: 'var(--text-dim)',
         }}
       >
-        <span className="text-lg" aria-hidden="true">🔔</span>
+        <Icon name="bell" size={19} />
         {unreadNotifications > 0 && (
           <span
             className="absolute -right-1 -top-1 flex min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white animate-scale-in"
@@ -196,7 +200,7 @@ export default function NotificationBell() {
             )}
 
             {!loading && !items.length && !error && (
-              <EmptyState icon="🔕" title="Nothing yet">
+              <EmptyState icon="bell" title="Nothing yet">
                 Likes, comments, follows and messages will show up here.
               </EmptyState>
             )}
@@ -207,10 +211,10 @@ export default function NotificationBell() {
                   key={n._id}
                   type="button"
                   onClick={() => openNotification(n)}
-                  className="flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-white/5"
+                  className="flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-hover)]"
                   style={{
-                    borderBottom: '1px solid rgba(255,255,255,0.05)',
-                    background: n.readAt ? 'transparent' : 'rgba(139,92,246,0.08)',
+                    borderBottom: '1px solid var(--surface-sunken)',
+                    background: n.readAt ? 'transparent' : 'var(--accent-soft)',
                   }}
                 >
                   <Avatar src={n.actor?.pic} name={n.actor?.name} size={36} />
@@ -231,7 +235,7 @@ export default function NotificationBell() {
                       {timeAgo(n.createdAt)}
                     </span>
                   </span>
-                  <span className="text-base" aria-hidden="true">{ICONS[n.type] ?? '🔔'}</span>
+                  <span style={{ color: ICONS[n.type] === 'heart' ? 'var(--danger)' : 'var(--accent)' }}><Icon name={ICONS[n.type] ?? 'bell'} size={17} filled={ICONS[n.type] === 'heart'} /></span>
                 </button>
               ))}
           </div>

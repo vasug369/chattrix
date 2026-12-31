@@ -14,6 +14,8 @@ const PRIVATE_USER_FIELDS = [
   'verifyOtp',
   'verifyOtpExpiry',
   'resetOtp',
+  'deleteOtp',
+  'deleteOtpExpiry',
   'resetOtpExpiry',
   'otpAttempts',
   '__v',

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Banner, Button, Field } from './ui/Glass';
+import Icon from './ui/Icon';
 
 const RESEND_COOLDOWN = 60;
 
@@ -198,7 +199,6 @@ export default function VerifyEmail() {
             // most people actually enter these.
             autoComplete="one-time-code"
             maxLength={6}
-            placeholder="000000"
             value={otp}
             onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
             aria-invalid={errors.otp ? 'true' : undefined}
@@ -257,11 +257,11 @@ function Frame({ title, subtitle, children }) {
       <div className="glass-strong w-full max-w-[440px] p-8 sm:p-10 animate-fade-in-up">
         <div className="mb-8 text-center">
           <div
-            className="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-2xl text-3xl"
-            style={{ background: 'var(--accent-gradient)' }}
+            className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
             aria-hidden="true"
           >
-            ✉️
+            <Icon name="mail" size={26} />
           </div>
           <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
           <p className="mt-2 text-sm" style={{ color: 'var(--text-dim)' }}>

@@ -76,7 +76,7 @@ export default function AdminReportDetail() {
 
   return (
     <AdminLayout>
-      <Link to="/admin" className="text-sm font-semibold" style={{ color: '#c4b5fd' }}>← Reports</Link>
+      <Link to="/admin" className="text-sm font-semibold" style={{ color: 'var(--accent-fg)' }}>← Reports</Link>
 
       <header className="mb-4 mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{TYPE_LABEL[report.targetType]} report</h1>
@@ -93,7 +93,7 @@ export default function AdminReportDetail() {
         <div className="flex min-w-0 flex-col gap-5">
           <GlassCard className="p-5">
             <h2 className="mb-3 font-semibold">Reported content</h2>
-            <div className="rounded-xl p-4" style={{ background: 'rgba(244,63,94,0.10)', border: '1px solid rgba(244,63,94,0.4)' }}>
+            <div className="rounded-xl p-4" style={{ background: 'var(--danger-soft)', border: '1px solid #fecdd3' }}>
               <p className="whitespace-pre-wrap break-words text-sm">{report.snapshot || '(no text)'}</p>
             </div>
             <p className="mt-2 text-xs" style={{ color: 'var(--text-muted)' }}>

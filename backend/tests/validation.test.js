@@ -27,9 +27,10 @@ describe('request validation', () => {
       .expect(422);
   });
 
-  it('rejects a post with a too-short title', async () => {
+  it('rejects a post with a too-long title (titles are optional, so short ones are fine)', async () => {
     const { agent } = await createUser();
-    const res = await agent.post('/api/post/create').send({ title: 'ab', content: 'ok' }).expect(422);
+    await agent.post('/api/post/create').send({ title: 'ab', content: 'ok' }).expect(201);
+    const res = await agent.post('/api/post/create').send({ title: 'x'.repeat(121), content: 'ok' }).expect(422);
     expect(res.body.details.fields).toHaveProperty('title');
   });
 

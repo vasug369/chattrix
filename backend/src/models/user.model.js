@@ -136,6 +136,33 @@ const userSchema = new mongoose.Schema(
         // While suspended, sign-in is refused and every session is revoked.
         suspendedUntil: { type: Date, default: null },
         suspensionReason: { type: String, trim: true, maxlength: 500, default: "" },
+
+        // What the person agreed to at sign-up, and when: the minimum age they
+        // confirmed and the exact versions of the Terms and Privacy Policy.
+        // Recorded on the server so consent can be shown, not just assumed.
+        consent: {
+            type: new mongoose.Schema({
+                minAge: { type: Number, required: true },
+                ageConfirmedAt: { type: Date, required: true },
+                termsVersion: { type: String, required: true },
+                termsAcceptedAt: { type: Date, required: true },
+                privacyVersion: { type: String, required: true },
+                privacyAcceptedAt: { type: Date, required: true },
+            }, { _id: false }),
+            default: undefined,
+        },
+
+        // Account deletion has a 30-day grace period. While these are set the
+        // account is hidden from everyone else and can only cancel the
+        // deletion, export its data or sign out; after `deletionScheduledFor`
+        // everything is erased for good (see purgeDueAccounts).
+        deletionRequestedAt: { type: Date, default: null },
+        deletionScheduledFor: { type: Date, default: null, index: true },
+
+        // One-time code for confirming deletion on accounts with no password
+        // (Google sign-in). Hashed, like the other codes.
+        deleteOtp: { type: String, default: "", select: false },
+        deleteOtpExpiry: { type: Date, default: null, select: false },
     },
     { timestamps: true }
 );
@@ -151,6 +178,8 @@ userSchema.set("toJSON", {
         delete ret.verifyOtpExpiry;
         delete ret.resetOtp;
         delete ret.resetOtpExpiry;
+        delete ret.deleteOtp;
+        delete ret.deleteOtpExpiry;
         delete ret.otpAttempts;
         delete ret.googleId;
         delete ret.picPublicId;
@@ -166,6 +195,9 @@ export const PERMANENT_SUSPENSION = new Date("9999-12-31T00:00:00.000Z");
 
 /** True while the account is suspended. */
 export const isSuspended = (user) => Boolean(user?.suspendedUntil && user.suspendedUntil > new Date());
+
+/** True while the account is in its deletion grace period. */
+export const isPendingDeletion = (user) => Boolean(user?.deletionScheduledFor);
 
 const User = mongoose.model('User', userSchema);
 

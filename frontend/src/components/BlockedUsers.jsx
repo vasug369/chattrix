@@ -6,7 +6,7 @@ import { Avatar, Banner, Button, EmptyState, GlassCard, Skeleton } from './ui/Gl
  * Settings › Blocked accounts: everyone the signed-in user has blocked, each
  * with an Unblock button. Blocking itself happens from a profile's ⋯ menu.
  */
-export default function BlockedUsers() {
+export default function BlockedUsers({ embedded = false }) {
   const [users, setUsers] = useState(null);
   const [error, setError] = useState('');
   // Which row is mid-request, so only that button shows a spinner.
@@ -39,11 +39,18 @@ export default function BlockedUsers() {
     }
   };
 
+  // Inside Settings the section already sits in a card; don't nest another.
+  const Box = embedded ? 'div' : GlassCard;
+
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5 animate-fade-in-up">
+    <div className={embedded ? 'flex flex-col gap-4' : 'mx-auto flex max-w-2xl flex-col gap-5 animate-fade-in-up'}>
       <header>
-        <h1 className="text-2xl font-bold">Blocked accounts</h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-dim)' }}>
+        {embedded ? (
+          <h2 className="text-lg font-semibold">Blocked accounts</h2>
+        ) : (
+          <h1 className="text-2xl font-bold">Blocked accounts</h1>
+        )}
+        <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
           Blocked people can’t see your profile or posts, message you, or follow you. They aren’t notified.
         </p>
       </header>
@@ -51,22 +58,22 @@ export default function BlockedUsers() {
       {error && <Banner tone="error" onDismiss={() => setError('')}>{error}</Banner>}
 
       {users === null ? (
-        <GlassCard className="flex flex-col gap-3 p-4">
+        <Box className={embedded ? "flex flex-col gap-3" : "flex flex-col gap-3 p-4"}>
           {[0, 1].map((i) => (
             <div key={i} className="flex items-center gap-3">
               <Skeleton style={{ width: 40, height: 40, borderRadius: '50%' }} />
               <Skeleton style={{ height: 14, width: '40%' }} />
             </div>
           ))}
-        </GlassCard>
+        </Box>
       ) : users.length === 0 ? (
-        <GlassCard>
-          <EmptyState icon="🛡️" title="No one is blocked">
-            You can block someone from the ⋯ menu on their profile.
+        <Box className={embedded ? 'rounded-xl' : undefined} style={embedded ? { background: 'var(--surface-sunken)' } : undefined}>
+          <EmptyState icon="shield" title="No one is blocked">
+            You can block someone from the More menu on their profile or any of their posts.
           </EmptyState>
-        </GlassCard>
+        </Box>
       ) : (
-        <GlassCard className="p-2">
+        <Box className={embedded ? "-mx-3" : "p-2"}>
           <ul>
             {users.map((u) => (
               <li key={u._id} className="flex items-center gap-3 rounded-xl p-3">
@@ -78,7 +85,7 @@ export default function BlockedUsers() {
               </li>
             ))}
           </ul>
-        </GlassCard>
+        </Box>
       )}
     </div>
   );

@@ -8,7 +8,9 @@ import {
     getPostById,
     getPosts,
     getUserPosts,
+    likeComment,
     likePost,
+    postLikers,
     searchPosts,
     updatePost,
 } from '../controllers/postController.js';
@@ -17,6 +19,7 @@ import { requireVerifiedEmail } from '../middlewares/authMiddleware.js';
 import { writeLimiter } from '../middlewares/rateLimiters.js';
 import { validate } from '../middlewares/validate.js';
 import {
+    commentIdParamSchema,
     commentSchema,
     createPostSchema,
     listPostsSchema,
@@ -46,6 +49,9 @@ postRouter.get('/:id', validate(postIdParamSchema), getPostById);
 postRouter.put('/update/:id', writeLimiter, validate(updatePostSchema), updatePost);
 postRouter.put('/:postId/like', writeLimiter, validate(postIdBodyParamSchema), likePost);
 postRouter.post('/:postId/comment', writeLimiter, requireVerifiedEmail, validate(commentSchema), commentPost);
+postRouter.put('/:postId/comments/:commentId/like', writeLimiter, validate(commentIdParamSchema), likeComment);
+postRouter.get('/:postId/likes', validate(postIdBodyParamSchema), postLikers);
+postRouter.get('/:postId/comments/:commentId/likes', validate(commentIdParamSchema), postLikers);
 postRouter.delete('/:id', writeLimiter, validate(postIdParamSchema), deletePost);
 
 export default postRouter;

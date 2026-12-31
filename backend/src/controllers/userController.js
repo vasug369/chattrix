@@ -1,8 +1,10 @@
+import User from '../models/user.model.js';
+import { cancelDeletion, scheduleDeletion, sendDeletionCode } from '../services/deletionService.js';
 import {
-    deleteUserService,
     followUserService,
     getAllUsersService,
     getPublicProfileService,
+    toPublicProfile,
     isFollowingService,
     removeAvatarService,
     searchUsersService,
@@ -32,6 +34,13 @@ export const getMe = asyncHandler(async (req, res) => {
             role: req.user.role ?? 'user',
             followerCount: req.user.followers?.length ?? 0,
             followingCount: req.user.following?.length ?? 0,
+            // How deletion must be confirmed: 'password', or 'code' for
+            // accounts that sign in with Google only.
+            deletionMethod: (await User.exists({ _id: req.user._id, password: { $type: 'string' } }))
+                ? 'password'
+                : 'code',
+            deletionScheduledFor: req.user.deletionScheduledFor ?? null,
+            consent: req.user.consent ?? null,
         },
     });
 });
@@ -50,7 +59,7 @@ export const getUser = asyncHandler(async (req, res) => {
  */
 export const updateMe = asyncHandler(async (req, res) => {
     const updated = await updateUserService(req.user._id, req.body);
-    res.status(200).json({ success: true, data: updated });
+    res.status(200).json({ success: true, data: toPublicProfile(updated, req.user._id) });
 });
 
 /**
@@ -67,12 +76,12 @@ export const updateMyAvatar = asyncHandler(async (req, res) => {
     if (!cloudinaryEnabled) throw badRequest('Image uploads are not configured on this server');
 
     const updated = await updateAvatarService(req.user._id, req.file);
-    res.status(200).json({ success: true, message: 'Profile photo updated', data: updated });
+    res.status(200).json({ success: true, message: 'Profile photo updated', data: toPublicProfile(updated, req.user._id) });
 });
 
 export const removeMyAvatar = asyncHandler(async (req, res) => {
     const updated = await removeAvatarService(req.user._id);
-    res.status(200).json({ success: true, message: 'Profile photo removed', data: updated });
+    res.status(200).json({ success: true, message: 'Profile photo removed', data: toPublicProfile(updated, req.user._id) });
 });
 
 export const followUser = asyncHandler(async (req, res) => {
@@ -131,8 +140,13 @@ export const listBlocked = asyncHandler(async (req, res) => {
     res.status(200).json({ success: true, items });
 });
 
+/**
+ * Request deletion: re-authenticate, then a 30-day grace period starts and
+ * every session ends (see services/deletionService.js). Nothing is erased
+ * until the grace period is over.
+ */
 export const deleteMe = asyncHandler(async (req, res) => {
-    await deleteUserService(req.user._id);
+    const { scheduledFor, graceDays } = await scheduleDeletion(req.user._id, req.body ?? {});
     // clearCookie only matches a cookie whose attributes it repeats. Called
     // bare, it cleared nothing in production — the deleted account's browser
     // kept working cookies until they expired.
@@ -140,7 +154,21 @@ export const deleteMe = asyncHandler(async (req, res) => {
     res.clearCookie('token', options);
     res.clearCookie('refreshToken', options);
     clearLegacyHostOnlyCookies(res);
-    res.status(200).json({ success: true, message: 'Account deleted' });
+    res.status(200).json({
+        success: true,
+        message: `Your account will be deleted on ${scheduledFor.toISOString().slice(0, 10)}. Sign in before then to cancel.`,
+        data: { scheduledFor, graceDays },
+    });
+});
+
+export const sendDeleteCode = asyncHandler(async (req, res) => {
+    await sendDeletionCode(req.user._id);
+    res.status(200).json({ success: true, message: 'We emailed you a code' });
+});
+
+export const cancelMyDeletion = asyncHandler(async (req, res) => {
+    await cancelDeletion(req.user._id);
+    res.status(200).json({ success: true, message: 'Your account is no longer scheduled for deletion' });
 });
 
 export const getAllUsers = asyncHandler(async (req, res) => {
