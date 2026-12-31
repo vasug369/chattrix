@@ -1,13 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Chattrix">
   <!--
-    Chattrix mark. Two overlapping speech bubbles on the app's own accent
-    gradient, the same three stops as the accent gradient token in src/index.css.
+    Chattrix mark ("Chattrix X"). Two arcs set back to back form the X of the
+    name. Each arc is one side of a conversation, and they meet at a single
+    point in the middle: the yellow dot, the only accent in the mark.
 
-    The back bubble is translucent and the front one is solid, so at 16px the
-    translucent shape sinks into the gradient and the solid silhouette carries
-    the icon on its own. The transparent ring between them is a hole punched in
-    the back bubble rather than a stroke, so it stays exactly one colour: the
-    gradient behind it.
+    The tile uses the app's own accent gradient, the same three stops as the
+    accent gradient token in src/index.css. The ring around the dot is a hole
+    punched in the arcs rather than a stroke, so it is always the gradient
+    behind it and the dot stays separate from the arcs at 16px.
+    The PNG and ICO icons in this folder are rendered from the same geometry.
   -->
   <defs>
     <linearGradient id="c-grad" x1="0" y1="0" x2="1" y2="1">
@@ -17,17 +18,14 @@
     </linearGradient>
     <mask id="c-gap">
       <rect width="512" height="512" fill="#fff"/>
-      <g fill="#000">
-        <rect x="55" y="153" width="300" height="240" rx="77"/>
-        <path d="M111 356 L81 467 L239 391 Z"/>
-      </g>
+      <circle cx="256" cy="256" r="42" fill="#000"/>
     </mask>
   </defs>
 
   <rect width="512" height="512" rx="114" fill="url(#c-grad)"/>
-  <rect x="238" y="92" width="198" height="154" rx="54" fill="#fff" opacity=".47" mask="url(#c-gap)"/>
-  <g fill="#fff">
-    <rect x="70" y="168" width="270" height="210" rx="62"/>
-    <path d="M126 356 L96 452 L224 376 Z"/>
+  <g fill="none" stroke="#fff" stroke-width="50" stroke-linecap="round" mask="url(#c-gap)">
+    <path d="M176 116 A170 170 0 0 1 176 396"/>
+    <path d="M336 116 A170 170 0 0 0 336 396"/>
   </g>
+  <circle cx="256" cy="256" r="26" fill="#fcd34d"/>
 </svg>
