@@ -19,7 +19,8 @@ new version; sign-ups then record consent to the new one.
 
 ## Status today
 
-- `privacy.md`: draft. Needs the owner's review of the retention and age
-  sections, and the grievance officer's verified name and contact.
-- `terms.md`: draft, approved by the owner. Publishes together with the
-  Privacy Policy once the grievance officer's details are filled in.
+- `privacy.md`: published, version `2026-12-31`, approved by the owner.
+- `terms.md`: published, version `2026-12-31`, approved by the owner.
+
+Production must set `TERMS_VERSION=2026-12-31` and
+`PRIVACY_VERSION=2026-12-31`, or sign-ups stay closed.

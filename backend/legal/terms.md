@@ -1,7 +1,7 @@
 ---
 title: Terms of Service
 version: 2026-12-31
-status: draft
+status: published
 updated: 31 December 2026
 ---
 

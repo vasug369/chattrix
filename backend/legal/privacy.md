@@ -1,8 +1,8 @@
 ---
 title: Privacy Policy
-version: 2026-12-15
-status: draft
-updated: 15 December 2026
+version: 2026-12-31
+status: published
+updated: 31 December 2026
 ---
 
 ## What we collect {#collect}
@@ -33,4 +33,4 @@ Download everything you’ve shared as a JSON file, free, from [Settings › You
 
 Under the IT Rules 2021, complaints go to our grievance officer, who acknowledges within 24 hours and resolves within 15 days.
 
-Grievance officer: {{GRIEVANCE_OFFICER_NAME}}. Contact: {{GRIEVANCE_OFFICER_CONTACT}}.
+Grievance officer: Vasu Gupta. Contact: guptahenry86@gmail.com.

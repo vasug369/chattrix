@@ -93,10 +93,13 @@ describe('legal publication safeguard', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/blocker|no document/i);
   });
 
-  it('the repository privacy policy is a draft with the grievance officer still to be named', () => {
+  it('the repository terms and privacy policy are published with nothing left to fill in', () => {
     process.env.LEGAL_DIR = path.resolve('legal');
-    const privacy = readLegalDocument('privacy');
-    expect(privacy.status).toBe('draft');
-    expect(privacy.placeholders).toEqual(expect.arrayContaining(['GRIEVANCE_OFFICER_NAME', 'GRIEVANCE_OFFICER_CONTACT']));
+    for (const name of ['terms', 'privacy']) {
+      const legalDoc = readLegalDocument(name);
+      expect(legalDoc.status).toBe('published');
+      expect(legalDoc.version).toBe('2026-12-31');
+      expect(legalDoc.placeholders).toEqual([]);
+    }
   });
 });
